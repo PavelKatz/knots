@@ -1,0 +1,317 @@
+{
+ "run_as": null,
+ "required_machine_level": null,
+ "line": {
+  "name": "knots-studio",
+  "description": "Research, simulate, build, test and present the Knots 1948 interactive atlas.",
+  "category": null,
+  "run_name": null
+ },
+ "trigger": {
+  "id": "default",
+  "type": "manual",
+  "origin_param": null
+ },
+ "triggers": null,
+ "stages": [
+  {
+   "id": "research",
+   "job": null,
+   "agent": "knots-research",
+   "prompt": "Retrieve islo knowledge get knots-demo-1948 --content into knots.html. Focus on 1948 in the Israeli-Palestinian conflict. Check UN resolutions 181 II and 194 III paragraph 11 against accessible sources. Write research.md distinguishing evidence, perspectives and unresolved claims with links and limitations. Do not claim unverified sources were checked.",
+   "model": null,
+   "effort": null,
+   "harness": null,
+   "model_provider": null,
+   "skills": null,
+   "mcp": null,
+   "machine": null,
+   "sandbox_name": "knots-{{line_run_id}}",
+   "fanout": null,
+   "max_fanout": 20,
+   "concurrency": 3,
+   "params": null,
+   "emits": {},
+   "outputs": {
+    "summary": {
+     "type": "string",
+     "items": null,
+     "required": true,
+     "description": null,
+     "enum": null,
+     "reduce": "one"
+    }
+   },
+   "job_version_id": null,
+   "description": null,
+   "max_attempts": null
+  },
+  {
+   "id": "simulation",
+   "job": null,
+   "agent": "knots-simulation",
+   "prompt": "Read research.md and knots.html. Test and improve the existing scenario model. Document and test baseline, partial recognition, both terms, political pressure and reset. Explain assumptions and ensure no change implies altering recorded events. Save tested changes in knots.html and results in tests.md.",
+   "model": null,
+   "effort": null,
+   "harness": null,
+   "model_provider": null,
+   "skills": null,
+   "mcp": null,
+   "machine": null,
+   "sandbox_name": "knots-{{line_run_id}}",
+   "fanout": null,
+   "max_fanout": 20,
+   "concurrency": 3,
+   "params": null,
+   "emits": {},
+   "outputs": {
+    "summary": {
+     "type": "string",
+     "items": null,
+     "required": true,
+     "description": null,
+     "enum": null,
+     "reduce": "one"
+    }
+   },
+   "job_version_id": null,
+   "description": null,
+   "max_attempts": null
+  },
+  {
+   "id": "experience",
+   "job": null,
+   "agent": "knots-experience",
+   "prompt": "Integrate research.md into knots.html as a compact, accessible English evidence panel. Preserve the nine-node interactive map and simulation. Make Explore 1948 and the comparison between scenarios easy to demonstrate. Keep the HTML self-contained.",
+   "model": null,
+   "effort": null,
+   "harness": null,
+   "model_provider": null,
+   "skills": null,
+   "mcp": null,
+   "machine": null,
+   "sandbox_name": "knots-{{line_run_id}}",
+   "fanout": null,
+   "max_fanout": 20,
+   "concurrency": 3,
+   "params": null,
+   "emits": {},
+   "outputs": {
+    "summary": {
+     "type": "string",
+     "items": null,
+     "required": true,
+     "description": null,
+     "enum": null,
+     "reduce": "one"
+    }
+   },
+   "job_version_id": null,
+   "description": null,
+   "max_attempts": null
+  },
+  {
+   "id": "quality",
+   "job": null,
+   "agent": "knots-quality",
+   "prompt": "Test knots.html in headless Chromium including reset and political pressure. Fix critical errors. Install local playwright-core and @sparticuz/chromium via npm if needed. Publish tested HTML as knots-map-$ISLO_LINE_RUN_ID via islo knowledge create --type html --file knots.html, verify retrieval. Write release.md with slug and checks.",
+   "model": null,
+   "effort": null,
+   "harness": null,
+   "model_provider": null,
+   "skills": null,
+   "mcp": null,
+   "machine": null,
+   "sandbox_name": "knots-{{line_run_id}}",
+   "fanout": null,
+   "max_fanout": 20,
+   "concurrency": 3,
+   "params": null,
+   "emits": {},
+   "outputs": {
+    "summary": {
+     "type": "string",
+     "items": null,
+     "required": true,
+     "description": null,
+     "enum": null,
+     "reduce": "one"
+    }
+   },
+   "job_version_id": null,
+   "description": null,
+   "max_attempts": null
+  },
+  {
+   "id": "pitch",
+   "job": null,
+   "agent": "knots-pitch",
+   "prompt": "Use release.md and tested knots.html to record real browser interactions in English. Use Playwright screenshots and ffmpeg (npm @ffmpeg-installer/ffmpeg if needed). Show Explore 1948, perspectives, terms, Untie, pressure and reset. Produce silent MP4 under 180 seconds and synced English speaker notes. Verify duration. Publish via islo knowledge create as knots-film-$ISLO_LINE_RUN_ID (video --file) and knots-notes-$ISLO_LINE_RUN_ID (memory --body @notes.md). Return all three verified Knowledge slugs.",
+   "model": null,
+   "effort": null,
+   "harness": null,
+   "model_provider": null,
+   "skills": null,
+   "mcp": null,
+   "machine": null,
+   "sandbox_name": "knots-{{line_run_id}}",
+   "fanout": null,
+   "max_fanout": 20,
+   "concurrency": 3,
+   "params": null,
+   "emits": {},
+   "outputs": {
+    "summary": {
+     "type": "string",
+     "items": null,
+     "required": true,
+     "description": null,
+     "enum": null,
+     "reduce": "one"
+    }
+   },
+   "job_version_id": null,
+   "description": null,
+   "max_attempts": null
+  }
+ ],
+ "transitions": [
+  {
+   "type": "conditional",
+   "id": "to-research",
+   "from": "trigger",
+   "to": "research",
+   "allowed": null,
+   "targets": {},
+   "when": {
+    "op": "always"
+   },
+   "label": null,
+   "max_iterations": null,
+   "params": {}
+  },
+  {
+   "type": "conditional",
+   "id": "to-simulation",
+   "from": "research",
+   "to": "simulation",
+   "allowed": null,
+   "targets": {},
+   "when": {
+    "op": "eq",
+    "left": {
+     "type": "stage",
+     "path": "$.status",
+     "stage": null
+    },
+    "right": {
+     "type": "literal",
+     "value": "succeeded"
+    }
+   },
+   "label": null,
+   "max_iterations": null,
+   "params": {}
+  },
+  {
+   "type": "conditional",
+   "id": "to-experience",
+   "from": "simulation",
+   "to": "experience",
+   "allowed": null,
+   "targets": {},
+   "when": {
+    "op": "eq",
+    "left": {
+     "type": "stage",
+     "path": "$.status",
+     "stage": null
+    },
+    "right": {
+     "type": "literal",
+     "value": "succeeded"
+    }
+   },
+   "label": null,
+   "max_iterations": null,
+   "params": {}
+  },
+  {
+   "type": "conditional",
+   "id": "to-quality",
+   "from": "experience",
+   "to": "quality",
+   "allowed": null,
+   "targets": {},
+   "when": {
+    "op": "eq",
+    "left": {
+     "type": "stage",
+     "path": "$.status",
+     "stage": null
+    },
+    "right": {
+     "type": "literal",
+     "value": "succeeded"
+    }
+   },
+   "label": null,
+   "max_iterations": null,
+   "params": {}
+  },
+  {
+   "type": "conditional",
+   "id": "to-pitch",
+   "from": "quality",
+   "to": "pitch",
+   "allowed": null,
+   "targets": {},
+   "when": {
+    "op": "eq",
+    "left": {
+     "type": "stage",
+     "path": "$.status",
+     "stage": null
+    },
+    "right": {
+     "type": "literal",
+     "value": "succeeded"
+    }
+   },
+   "label": null,
+   "max_iterations": null,
+   "params": {}
+  },
+  {
+   "type": "conditional",
+   "id": "to-done",
+   "from": "pitch",
+   "to": "done",
+   "allowed": null,
+   "targets": {},
+   "when": {
+    "op": "eq",
+    "left": {
+     "type": "stage",
+     "path": "$.status",
+     "stage": null
+    },
+    "right": {
+     "type": "literal",
+     "value": "succeeded"
+    }
+   },
+   "label": null,
+   "max_iterations": null,
+   "params": {}
+  }
+ ],
+ "agent": null,
+ "manager": null,
+ "signals": [],
+ "limits": {
+  "max_iterations": 8,
+  "budget_usd": null,
+  "timeout": "30m"
+ }
+}

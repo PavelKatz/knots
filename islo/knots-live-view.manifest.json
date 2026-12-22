@@ -1,0 +1,105 @@
+{
+ "run_as": null,
+ "required_machine_level": null,
+ "line": {
+  "name": "knots-live-view",
+  "description": "Watches knots-studio and redraws its live picture after every stage.",
+  "category": null,
+  "run_name": null
+ },
+ "trigger": null,
+ "triggers": [
+  {
+   "id": "default",
+   "type": "manual",
+   "origin_param": null
+  },
+  {
+   "id": "stage-started",
+   "filters": [],
+   "outputs": {},
+   "type": "event",
+   "match": null,
+   "event": "islo.line_run.stage_started",
+   "lines": [
+    "knots-studio"
+   ],
+   "selector": null
+  },
+  {
+   "id": "run-finished",
+   "filters": [],
+   "outputs": {},
+   "type": "event",
+   "match": null,
+   "event": "islo.line_run.finished",
+   "lines": [
+    "knots-studio"
+   ],
+   "selector": null
+  }
+ ],
+ "stages": [
+  {
+   "id": "draw",
+   "job": null,
+   "agent": "knots-visualizer",
+   "prompt": null,
+   "model": null,
+   "effort": null,
+   "harness": null,
+   "model_provider": null,
+   "skills": null,
+   "mcp": null,
+   "machine": null,
+   "sandbox_name": null,
+   "fanout": null,
+   "max_fanout": 20,
+   "concurrency": 3,
+   "params": null,
+   "emits": {},
+   "outputs": null,
+   "job_version_id": null,
+   "description": null,
+   "max_attempts": null
+  }
+ ],
+ "transitions": [
+  {
+   "type": "conditional",
+   "id": "to-draw",
+   "from": "trigger",
+   "to": "draw",
+   "allowed": null,
+   "targets": {},
+   "when": {
+    "op": "always"
+   },
+   "label": null,
+   "max_iterations": null,
+   "params": {}
+  },
+  {
+   "type": "conditional",
+   "id": "to-done",
+   "from": "draw",
+   "to": "done",
+   "allowed": null,
+   "targets": {},
+   "when": {
+    "op": "always"
+   },
+   "label": null,
+   "max_iterations": null,
+   "params": {}
+  }
+ ],
+ "agent": null,
+ "manager": null,
+ "signals": [],
+ "limits": {
+  "max_iterations": null,
+  "budget_usd": null,
+  "timeout": "5m"
+ }
+}

@@ -1,0 +1,1356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knots — conflict map</title>
+<style>
+:root {
+  color-scheme: dark;
+  --plane: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #222222;
+  --line: #303030;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --side-a: #338ced;
+  --side-b: #00a888;
+  --good: #0aac23;
+  --heat: #eb6263;
+  --radius: 8px;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--plane); color: var(--ink);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+#app { height: 100%; }
+button, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+/* ── Top bar ── */
+.top {
+  display: flex; align-items: center; gap: 20px 28px; flex-wrap: wrap;
+  padding: 12px 18px; background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.brand { min-width: 0; flex: 1 1 260px; }
+.brand h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.brand-mark {
+  width: 16px; height: 16px; border-radius: 50%; flex: none;
+  background: linear-gradient(90deg, var(--side-a) 0 46%, var(--plane) 46% 54%, var(--side-b) 54% 100%);
+}
+.brand-sub { margin: 1px 0 0; color: var(--ink-2); font-size: 12.5px; }
+
+.meter { display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: baseline; flex: none; }
+.meter-label { color: var(--ink-2); font-size: 12px; align-self: center; }
+.meter-value { font-size: 26px; font-weight: 650; line-height: 1; font-variant-numeric: tabular-nums; min-width: 2.2ch; text-align: right; }
+.meter-track { grid-column: 1 / -1; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--line); overflow: hidden; width: 190px; }
+.meter-fill { display: block; height: 100%; width: 100%; background: var(--heat); border-radius: 2px; transition: width .5s ease; }
+.meter-note { grid-column: 1 / -1; color: var(--ink-2); font-size: 11.5px; margin-top: 4px; }
+
+.controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.strength-wrap { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 12px; margin-right: 6px; }
+.strength { width: 110px; accent-color: var(--ink-2); }
+.strength-val { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 4ch; }
+
+.btn {
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 12px; cursor: pointer; font-size: 13px; line-height: 1.3;
+}
+.btn:hover:not(:disabled) { border-color: #555; background: #2a2a2a; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn[aria-pressed="true"] { border-color: var(--ink-2); }
+.btn-primary { width: 100%; padding: 10px 14px; font-weight: 600; background: var(--ink); color: var(--plane); border-color: var(--ink); margin: 4px 0 2px; }
+.btn-primary:hover:not(:disabled) { background: #fff; border-color: #fff; }
+.btn-primary.is-done { background: transparent; color: var(--ink); border-color: var(--good); }
+.btn-primary.is-done:hover { background: var(--surface-2); border-color: var(--good); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ── Main ── */
+.main { flex: 1; min-height: 0; display: flex; }
+.stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--plane); }
+.canvas-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.graph { display: block; touch-action: none; cursor: grab; }
+
+.legend {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px;
+  padding: 8px 16px; border-top: 1px solid var(--line); background: var(--surface);
+  font-size: 12px; color: var(--ink-2);
+}
+.legend-row { display: flex; align-items: center; gap: 7px; }
+.legend-hint { margin-left: auto; }
+
+.chip { width: 11px; height: 11px; border-radius: 50%; flex: none; display: inline-block; }
+.chip-knot { background: linear-gradient(90deg, var(--side-a) 0 44%, var(--plane) 44% 56%, var(--side-b) 56% 100%); }
+.chip-outcome { background: var(--heat); }
+.chip-agreed { background: #e4e4e4; box-shadow: 0 0 0 2px var(--good); width: 9px; height: 9px; margin: 1px; }
+.chip-a { background: var(--side-a); }
+.chip-b { background: var(--side-b); }
+
+.tip {
+  position: absolute; z-index: 3; max-width: 270px; pointer-events: none;
+  background: var(--surface-2); border: 1px solid #444; border-radius: 6px; padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+}
+.tip-kind, .tip-text { color: var(--ink-2); }
+.tip-heat { font-variant-numeric: tabular-nums; }
+
+/* ── Table view ── */
+.table-wrap { position: absolute; inset: 0; overflow: auto; padding: 16px 20px; background: var(--plane); }
+.tbl { border-collapse: collapse; width: 100%; max-width: 760px; font-size: 13px; }
+.tbl caption { text-align: left; color: var(--ink-2); padding-bottom: 10px; }
+.tbl th, .tbl td { text-align: left; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.tbl thead th { color: var(--ink-2); font-size: 12px; }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── Side panel ── */
+.panel {
+  width: 430px; flex: none; overflow-y: auto; padding: 18px 20px 40px;
+  background: var(--surface); border-left: 1px solid var(--line);
+}
+.panel h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.25; letter-spacing: -0.01em; }
+.panel h3 { margin: 0 0 6px; font-size: 14px; font-weight: 650; }
+.panel h4 { margin: 0 0 6px; font-size: 13px; font-weight: 650; display: flex; align-items: center; gap: 7px; }
+.panel p { margin: 0 0 8px; }
+.kicker { color: var(--ink-2); font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; margin: 0 0 4px !important; }
+.lead { color: var(--ink-2); }
+.note { color: var(--ink-2); font-size: 12.5px; }
+.back { background: none; border: 0; padding: 0; margin: 0 0 14px; color: var(--ink-2); cursor: pointer; font-size: 12.5px; }
+.back:hover { color: var(--ink); }
+.sec { margin-top: 22px; }
+.sec-sub { color: var(--ink-2); font-size: 12.5px; margin-top: -3px !important; }
+
+.heat { display: flex; align-items: center; gap: 9px; margin: 10px 0 12px; font-size: 12.5px; }
+.heat-label { color: var(--ink-2); }
+.heat-track { flex: 1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.heat-fill { display: block; height: 100%; background: var(--heat); border-radius: 2px; transition: width .5s ease; }
+.heat-num { font-variant-numeric: tabular-nums; }
+.delta { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delta-mark { color: var(--good); font-size: 9px; }
+
+.narrs { display: grid; gap: 10px; margin-top: 16px; }
+.narr { background: var(--surface-2); border-radius: var(--radius); padding: 12px 14px 10px; border-left: 3px solid; }
+.narr-a { border-left-color: var(--side-a); }
+.narr-b { border-left-color: var(--side-b); }
+.narr p { font-size: 13.5px; }
+.need { color: var(--ink-2); font-size: 12.5px !important; margin-bottom: 2px !important; padding-top: 8px; border-top: 1px solid var(--line); }
+.need-label { color: var(--ink); font-weight: 600; }
+
+.bridge { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 12px; }
+.bridge h3 { font-size: 16px; }
+.gives { margin: 12px 0 0; display: grid; gap: 2px; }
+.gives dt { font-weight: 650; font-size: 12.5px; display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+.gives dd { margin: 0; font-size: 13.5px; }
+.prec-title { margin-top: 14px !important; color: var(--ink-2); font-weight: 600 !important; }
+.prec { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 12.5px; }
+.prec li { margin-bottom: 4px; }
+
+.edges, .lev { list-style: none; margin: 0; padding: 0; }
+.edges li { padding: 8px 0; border-top: 1px solid var(--line); }
+.node-link { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; }
+.node-link:hover .node-link-label { text-decoration: underline; }
+.node-link-label { flex: 1; min-width: 0; font-weight: 600; font-size: 13px; }
+.edge-meta { display: inline-flex; align-items: center; gap: 10px; }
+.share { color: var(--ink-2); font-size: 12px; font-weight: 400; white-space: nowrap; }
+.why { color: var(--ink-2); font-size: 12.5px; margin: 2px 0 0 19px !important; }
+
+.lev li { border-top: 1px solid var(--line); }
+.lev-row { display: grid; grid-template-columns: 11px 1fr 70px 38px; align-items: center; gap: 9px; width: 100%; background: none; border: 0; padding: 8px 0; cursor: pointer; text-align: left; }
+.lev-row:hover .lev-label { text-decoration: underline; }
+.lev-label { font-size: 13px; font-weight: 600; min-width: 0; }
+.agreed-tag { margin-left: 7px; white-space: nowrap; font-weight: 400; font-size: 11.5px; color: var(--ink-2); }
+.lev-track { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.lev-fill { display: block; height: 100%; background: var(--ink-2); border-radius: 2px; }
+.lev-num { text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+
+/* ── 1948 scenario and evidence ── */
+.warning { color: #ffc98a; font-size: 12px; font-weight: 600; margin-bottom: 14px; }
+.lab, .evidence { padding: 14px 16px; border-radius: var(--radius); margin: 16px 0; }
+.lab { background: #162539; border: 1px solid #385167; }
+.lab h3, .evidence h3 { font-size: 15px; margin: 0 0 5px; }
+.lab p, .evidence p { font-size: 12.5px; }
+.lab fieldset { border: 0; margin: 12px 0; padding: 0; }
+.lab legend { font-weight: 600; font-size: 12.5px; margin-bottom: 4px; }
+.lab label { display: flex; align-items: flex-start; gap: 8px; margin: 7px 0; cursor: pointer; font-size: 12.5px; }
+.lab input { accent-color: #60dfba; margin: 3px 0 0; flex: none; }
+.scenario-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.scenario-actions .btn { padding: 5px 8px; font-size: 12px; }
+.scenario-actions .btn[aria-pressed="true"] { border-color: #73dfcb; box-shadow: inset 0 0 0 1px #73dfcb; }
+.scenario-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 10px 0; }
+.scenario-table th, .scenario-table td { padding: 5px 3px; border-bottom: 1px solid #385167; text-align: right; font-variant-numeric: tabular-nums; }
+.scenario-table th:first-child { text-align: left; font-weight: 500; }
+.scenario-table thead th { color: #b7cde1; font-weight: 600; }
+.scenario-table caption { text-align: left; padding-bottom: 4px; }
+.scenario-table .current { color: #73dfcb; }
+.lab .current { color: #73dfcb; font-weight: 650; }
+.evidence { background: var(--surface-2); border: 1px solid #46505a; }
+.evidence summary { cursor: pointer; font-size: 14px; font-weight: 650; }
+.evidence[open] summary { margin-bottom: 10px; }
+.evidence ul { padding-left: 18px; margin: 8px 0; font-size: 12.5px; }
+.evidence li { margin: 0 0 7px; }
+.evidence a { color: #82c2ff; text-underline-offset: 2px; }
+.evidence a:hover { color: #b8ddff; }
+.evidence .source-links { margin-bottom: 0; }
+
+@media (max-width: 900px) {
+  .main { flex-direction: column; }
+  .stage { flex: none; height: 58vh; }
+  .panel { width: auto; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
+  .legend-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .meter-fill, .heat-fill { transition: none; } }
+
+</style>
+<style>
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}.seg button{background:var(--surface-2);border:0;padding:7px 12px;font-size:13px;cursor:pointer;color:var(--ink-2)}.seg button[aria-pressed="true"]{background:var(--ink);color:var(--plane);font-weight:600}
+.tl{border-top:1px solid var(--line);background:var(--surface);padding:8px 16px 6px;flex:none}.tl h2{margin:0 0 4px;font-size:13px;font-weight:650}.tl h2 span{font-weight:400;color:var(--ink-2);margin-left:8px}
+.tl-plot{position:relative;height:151px}.tl-year{position:absolute;bottom:0;transform:translateX(-50%);font-size:11px;color:var(--ink-2);font-variant-numeric:tabular-nums}.tl-grid{position:absolute;top:0;bottom:16px;width:1px;background:#262626}
+.tl-bar{position:absolute;height:14px;border:1px solid rgba(235,98,99,.55);border-radius:3px;background:var(--plane);overflow:hidden;padding:0;cursor:pointer}.tl-bar i{position:absolute;left:0;right:0;bottom:0;background:var(--heat);transition:height .7s ease,opacity .7s ease}.tl-bar:hover,.tl-bar.on{border-color:var(--ink)}
+.tl-lab{position:absolute;font-size:12px;line-height:14px;white-space:nowrap;color:var(--ink);background:var(--surface);padding:0 5px;pointer-events:none}.tl-lab.over{background:none;text-shadow:0 0 3px #000,0 0 3px #000}.tl-lab b{color:#3ddc55;font-weight:650;margin-left:6px;font-variant-numeric:tabular-nums}
+.eases{list-style:none;margin:8px 0 0;padding:0}.eases li{display:grid;grid-template-columns:1fr 96px 44px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:13px}.eases .t{height:5px;border-radius:3px;background:var(--line);overflow:hidden}.eases .t i{display:block;height:100%;background:#3ddc55}.eases b{text-align:right;font-variant-numeric:tabular-nums}
+.deal{border-top:1px solid var(--line);padding:12px 0;font-size:13px}.deal header{display:flex;justify-content:space-between;gap:12px;color:var(--ink-2)}.deal header button{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}.deal header button:hover{color:var(--ink);text-decoration:underline}.deal header b{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}.deal strong{display:block;font-size:14.5px;margin:2px 0 6px}.deal p{display:grid;grid-template-columns:12px 1fr;gap:8px;margin:5px 0;line-height:1.4}.deal p .chip{margin-top:4px}
+.btn-find{background:#3ddc55!important;border-color:#3ddc55!important;color:#06230c!important;font-weight:650}.legend{flex-wrap:nowrap!important;white-space:nowrap}.controls{flex-wrap:nowrap}.controls .strength{width:70px}
+@media(max-width:900px){.controls,.legend{flex-wrap:wrap!important}.seg button{white-space:nowrap}.main,.stage,.panel{min-width:0;max-width:100%}.tl{overflow-x:auto}.tl-plot{min-width:760px}}
+</style></head>
+<body>
+<div id="app"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -50 1045 554" style="width:100%;height:auto;background:#0b0b0b" font-family="system-ui,sans-serif" text-anchor="middle" role="img" aria-label="Map of the conflict"><line x1="450" y1="0" x2="450" y2="150" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="450" y1="0" x2="255" y2="75" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="450" y1="150" x2="655" y2="80" stroke="#777" stroke-width="1.3" opacity=".45"/><line x1="450" y1="150" x2="255" y2="75" stroke="#777" stroke-width="1.0" opacity=".45"/><line x1="329" y1="275" x2="735" y2="215" stroke="#777" stroke-width="1.0" opacity=".45"/><line x1="450" y1="150" x2="590" y2="9" stroke="#777" stroke-width="1.5" opacity=".45"/><line x1="655" y1="80" x2="790" y2="10" stroke="#777" stroke-width="1.8" opacity=".45"/><line x1="655" y1="80" x2="905" y2="80" stroke="#777" stroke-width="1.1" opacity=".45"/><line x1="60" y1="190" x2="20" y2="310" stroke="#777" stroke-width="1.8" opacity=".45"/><line x1="545" y1="290" x2="525" y2="410" stroke="#777" stroke-width="1.8" opacity=".45"/><line x1="545" y1="290" x2="628" y2="424" stroke="#777" stroke-width="1.8" opacity=".45"/><line x1="545" y1="290" x2="60" y2="410" stroke="#777" stroke-width="1.1" opacity=".45"/><line x1="545" y1="290" x2="800" y2="420" stroke="#777" stroke-width="1.6" opacity=".45"/><line x1="545" y1="290" x2="311" y2="410" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="545" y1="290" x2="690" y2="345" stroke="#777" stroke-width="0.9" opacity=".45"/><line x1="545" y1="290" x2="905" y2="410" stroke="#777" stroke-width="1.1" opacity=".45"/><line x1="329" y1="275" x2="414" y2="400" stroke="#777" stroke-width="1.4" opacity=".45"/><line x1="329" y1="275" x2="311" y2="410" stroke="#777" stroke-width="1.1" opacity=".45"/><line x1="255" y1="75" x2="208" y2="190" stroke="#777" stroke-width="1.0" opacity=".45"/><line x1="255" y1="75" x2="75" y2="30" stroke="#777" stroke-width="1.6" opacity=".45"/><line x1="165" y1="300" x2="208" y2="190" stroke="#777" stroke-width="1.1" opacity=".45"/><line x1="165" y1="300" x2="200" y2="420" stroke="#777" stroke-width="1.3" opacity=".45"/><line x1="165" y1="300" x2="60" y2="410" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="735" y1="215" x2="800" y2="330" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="735" y1="215" x2="905" y2="300" stroke="#777" stroke-width="1.6" opacity=".45"/><line x1="735" y1="215" x2="690" y2="345" stroke="#777" stroke-width="1.0" opacity=".45"/><line x1="790" y1="10" x2="690" y2="345" stroke="#777" stroke-width="0.9" opacity=".45"/><line x1="20" y1="310" x2="60" y2="410" stroke="#777" stroke-width="1.1" opacity=".45"/><line x1="20" y1="310" x2="800" y2="330" stroke="#777" stroke-width="0.8" opacity=".45"/><line x1="628" y1="424" x2="690" y2="345" stroke="#777" stroke-width="0.8" opacity=".45"/><line x1="60" y1="410" x2="208" y2="190" stroke="#777" stroke-width="0.8" opacity=".45"/><line x1="414" y1="400" x2="311" y2="410" stroke="#777" stroke-width="0.9" opacity=".45"/><line x1="414" y1="400" x2="208" y2="190" stroke="#777" stroke-width="0.9" opacity=".45"/><line x1="690" y1="345" x2="414" y2="400" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="690" y1="345" x2="800" y2="330" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="690" y1="345" x2="905" y2="410" stroke="#777" stroke-width="1.3" opacity=".45"/><line x1="800" y1="330" x2="905" y2="300" stroke="#777" stroke-width="1.4" opacity=".45"/><line x1="800" y1="330" x2="905" y2="190" stroke="#777" stroke-width="1.6" opacity=".45"/><line x1="800" y1="330" x2="800" y2="420" stroke="#777" stroke-width="1.1" opacity=".45"/><line x1="800" y1="330" x2="208" y2="190" stroke="#777" stroke-width="0.9" opacity=".45"/><line x1="800" y1="330" x2="75" y2="30" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="311" y1="410" x2="525" y2="410" stroke="#777" stroke-width="1.1" opacity=".45"/><line x1="311" y1="410" x2="200" y2="420" stroke="#777" stroke-width="0.8" opacity=".45"/><line x1="905" y1="410" x2="200" y2="420" stroke="#777" stroke-width="0.8" opacity=".45"/><line x1="905" y1="410" x2="690" y2="345" stroke="#777" stroke-width="0.9" opacity=".45"/><line x1="208" y1="190" x2="200" y2="420" stroke="#777" stroke-width="1.2" opacity=".45"/><line x1="905" y1="80" x2="905" y2="190" stroke="#777" stroke-width="1.0" opacity=".45"/><line x1="590" y1="9" x2="545" y2="290" stroke="#777" stroke-width="1.0" opacity=".45"/><line x1="311" y1="410" x2="545" y2="290" stroke="#777" stroke-width="0.8" opacity=".45"/><line x1="690" y1="345" x2="735" y2="215" stroke="#777" stroke-width="1.0" opacity=".45"/><line x1="208" y1="190" x2="329" y2="275" stroke="#777" stroke-width="0.9" opacity=".45"/><line x1="208" y1="190" x2="255" y2="75" stroke="#777" stroke-width="0.9" opacity=".45"/><line x1="208" y1="190" x2="655" y2="80" stroke="#777" stroke-width="0.8" opacity=".45"/><line x1="208" y1="190" x2="60" y2="190" stroke="#777" stroke-width="0.8" opacity=".45"/><path d="M450 -23A23 23 0 0 0 450 23Z" fill="#338ced"/><path d="M450 -23A23 23 0 0 1 450 23Z" fill="#00a888"/><text x="450" y="38" fill="#efefef" font-size="13" font-weight="600">Whose land?</text><path d="M450 110A40 40 0 0 0 450 190Z" fill="#338ced"/><path d="M450 110A40 40 0 0 1 450 190Z" fill="#00a888"/><text x="450" y="205" fill="#efefef" font-size="13" font-weight="600">1948:</text><text x="450" y="219" fill="#efefef" font-size="13" font-weight="600">Independence /</text><text x="450" y="233" fill="#efefef" font-size="13" font-weight="600">Nakba</text><path d="M655 57A23 23 0 0 0 655 103Z" fill="#338ced"/><path d="M655 57A23 23 0 0 1 655 103Z" fill="#00a888"/><text x="655" y="118" fill="#efefef" font-size="13" font-weight="600">Refugees &amp; right</text><text x="655" y="132" fill="#efefef" font-size="13" font-weight="600">of return</text><path d="M60 167A23 23 0 0 0 60 213Z" fill="#338ced"/><path d="M60 167A23 23 0 0 1 60 213Z" fill="#00a888"/><text x="60" y="228" fill="#efefef" font-size="13" font-weight="600">Jerusalem &amp; the</text><text x="60" y="242" fill="#efefef" font-size="13" font-weight="600">holy sites</text><path d="M545 267A23 23 0 0 0 545 313Z" fill="#338ced"/><path d="M545 267A23 23 0 0 1 545 313Z" fill="#00a888"/><text x="545" y="328" fill="#efefef" font-size="13" font-weight="600">1967 lines,</text><text x="545" y="342" fill="#efefef" font-size="13" font-weight="600">occupation &amp;</text><text x="545" y="356" fill="#efefef" font-size="13" font-weight="600">settlements</text><path d="M329 252A23 23 0 0 0 329 298Z" fill="#338ced"/><path d="M329 252A23 23 0 0 1 329 298Z" fill="#00a888"/><text x="329" y="313" fill="#efefef" font-size="13" font-weight="600">Security: terror</text><text x="329" y="327" fill="#efefef" font-size="13" font-weight="600">or resistance?</text><path d="M255 52A23 23 0 0 0 255 98Z" fill="#338ced"/><path d="M255 52A23 23 0 0 1 255 98Z" fill="#00a888"/><text x="255" y="113" fill="#efefef" font-size="13" font-weight="600">Mutual</text><text x="255" y="127" fill="#efefef" font-size="13" font-weight="600">recognition</text><path d="M165 277A23 23 0 0 0 165 323Z" fill="#338ced"/><path d="M165 277A23 23 0 0 1 165 323Z" fill="#00a888"/><text x="165" y="338" fill="#efefef" font-size="13" font-weight="600">Who killed the</text><text x="165" y="352" fill="#efefef" font-size="13" font-weight="600">peace process?</text><path d="M735 192A23 23 0 0 0 735 238Z" fill="#338ced"/><path d="M735 192A23 23 0 0 1 735 238Z" fill="#00a888"/><text x="735" y="253" fill="#efefef" font-size="13" font-weight="600">Gaza: withdrawal</text><text x="735" y="267" fill="#efefef" font-size="13" font-weight="600">or siege?</text><circle cx="790" cy="10" r="12" fill="#d65a5b"/><text x="790" y="37" fill="#aaa" font-size="11.5" font-weight="400">Generations in</text><text x="790" y="51" fill="#aaa" font-size="11.5" font-weight="400">refugee camps</text><circle cx="590" cy="9" r="8" fill="#d65a5b"/><text x="590" y="32" fill="#aaa" font-size="11.5" font-weight="400">Arab–Israeli wars</text><circle cx="905" cy="80" r="11" fill="#d65a5b"/><text x="905" y="106" fill="#aaa" font-size="11.5" font-weight="400">Lebanon wars &amp;</text><text x="905" y="120" fill="#aaa" font-size="11.5" font-weight="400">Hezbollah front</text><circle cx="628" cy="424" r="8" fill="#d65a5b"/><text x="628" y="447" fill="#aaa" font-size="11.5" font-weight="400">First Intifada</text><circle cx="60" cy="410" r="9" fill="#d65a5b"/><text x="60" y="434" fill="#aaa" font-size="11.5" font-weight="400">Second Intifada</text><circle cx="414" cy="400" r="14" fill="#d65a5b"/><text x="414" y="429" fill="#aaa" font-size="11.5" font-weight="400">Attacks on</text><text x="414" y="443" fill="#aaa" font-size="11.5" font-weight="400">Israeli civilians</text><circle cx="800" cy="330" r="16" fill="#d65a5b"/><text x="800" y="361" fill="#aaa" font-size="11.5" font-weight="400">7 October 2023</text><text x="800" y="375" fill="#aaa" font-size="11.5" font-weight="400">attack</text><circle cx="905" cy="300" r="15" fill="#d65a5b"/><text x="905" y="330" fill="#aaa" font-size="11.5" font-weight="400">Humanitarian</text><text x="905" y="344" fill="#aaa" font-size="11.5" font-weight="400">catastrophe in</text><text x="905" y="358" fill="#aaa" font-size="11.5" font-weight="400">Gaza</text><circle cx="525" cy="410" r="13" fill="#d65a5b"/><text x="525" y="438" fill="#aaa" font-size="11.5" font-weight="400">Settler violence</text><text x="525" y="452" fill="#aaa" font-size="11.5" font-weight="400">&amp; displacement</text><circle cx="690" cy="345" r="14" fill="#d65a5b"/><text x="690" y="374" fill="#aaa" font-size="11.5" font-weight="400">Rise of Hamas &amp;</text><text x="690" y="388" fill="#aaa" font-size="11.5" font-weight="400">rejectionism</text><circle cx="311" cy="410" r="13" fill="#d65a5b"/><text x="311" y="438" fill="#aaa" font-size="11.5" font-weight="400">Rise of the</text><text x="311" y="452" fill="#aaa" font-size="11.5" font-weight="400">annexationist</text><text x="311" y="466" fill="#aaa" font-size="11.5" font-weight="400">right</text><circle cx="208" cy="190" r="14" fill="#d65a5b"/><text x="208" y="219" fill="#aaa" font-size="11.5" font-weight="400">"No partner":</text><text x="208" y="233" fill="#aaa" font-size="11.5" font-weight="400">collapse of trust</text><circle cx="200" cy="420" r="13" fill="#d65a5b"/><text x="200" y="448" fill="#aaa" font-size="11.5" font-weight="400">Diplomatic</text><text x="200" y="462" fill="#aaa" font-size="11.5" font-weight="400">paralysis</text><circle cx="905" cy="190" r="12" fill="#d65a5b"/><text x="905" y="217" fill="#aaa" font-size="11.5" font-weight="400">Regional</text><text x="905" y="231" fill="#aaa" font-size="11.5" font-weight="400">escalation</text><circle cx="800" cy="420" r="11" fill="#d65a5b"/><text x="800" y="446" fill="#aaa" font-size="11.5" font-weight="400">Lawfare &amp;</text><text x="800" y="460" fill="#aaa" font-size="11.5" font-weight="400">isolation</text><circle cx="20" cy="310" r="12" fill="#d65a5b"/><text x="20" y="337" fill="#aaa" font-size="11.5" font-weight="400">Clashes at</text><text x="20" y="351" fill="#aaa" font-size="11.5" font-weight="400">Al-Aqsa / Temple</text><text x="20" y="365" fill="#aaa" font-size="11.5" font-weight="400">Mount</text><circle cx="905" cy="410" r="12" fill="#d65a5b"/><text x="905" y="437" fill="#aaa" font-size="11.5" font-weight="400">Weak, divided</text><text x="905" y="451" fill="#aaa" font-size="11.5" font-weight="400">Palestinian</text><text x="905" y="465" fill="#aaa" font-size="11.5" font-weight="400">leadership</text><circle cx="75" cy="30" r="10" fill="#d65a5b"/><text x="75" y="55" fill="#aaa" font-size="11.5" font-weight="400">Stalled</text><text x="75" y="69" fill="#aaa" font-size="11.5" font-weight="400">Arab–Israeli</text><text x="75" y="83" fill="#aaa" font-size="11.5" font-weight="400">normalisation</text></svg></div>
+<script>
+/* Knots dataset v0 — Israeli–Palestinian conflict.
+ *
+ * Each "knot" is a point both sides read in their own favour and cannot agree on.
+ * Each "outcome" is something the knots feed: a war, a wave of violence, a deadlock.
+ * Edge = [source, target, weight, why]. `weight` is the share of the target's heat
+ * attributed to the source; `why` says how the target eases if the source is agreed.
+ *
+ * Narratives are written the way each side tells them. Heat, weights and efficacy
+ * are editorial estimates for a model, not measurements.
+ */
+globalThis.KNOTS_DATA = {
+  id: 'israel-palestine',
+  title: 'Israeli–Palestinian conflict',
+  sides: { a: 'Israeli narrative', b: 'Palestinian narrative', aShort: 'Israel', bShort: 'Palestinians' },
+  nodes: [
+    /* ───────────────────────────── KNOTS ───────────────────────────── */
+    {
+      id: 'land', kind: 'knot', label: 'Whose land?', years: '1880s →', base: 78, efficacy: 0.55,
+      summary: 'National homecoming, or colonisation of someone else\'s country.',
+      facts: 'Jewish communities lived in the land without interruption, and Jews everywhere kept it at the centre of their religion and identity. Arabs were the large majority of its population for centuries. In 1917, when Britain\'s Balfour Declaration backed a "national home for the Jewish people", Jews were about a tenth of the population; by 1947 immigration had raised that to about a third.',
+      a: 'Jews are a people native to this land. It is where the nation was born, where its language and scripture come from, and where a Jewish presence never ceased. Zionism is the national liberation movement of a people persecuted wherever it was a minority, returning home. The land was bought, not stolen, and the right to a national home was endorsed by the League of Nations.',
+      b: 'Palestinians are the people of this land: they lived in its towns and farmed its villages for centuries. Zionism came from Europe as a settler movement under the protection of the British Empire, which promised the country to others when nine-tenths of its people were Arab, without asking them. A religious attachment is not a title deed to a land where other people live.',
+      needA: 'To be seen as belonging here, not as colonists who can be told to go back.',
+      needB: 'To be seen as a people with a homeland, not as a population that happened to be in the way.',
+      bridge: {
+        formula: 'Two native peoples',
+        text: 'Each side stops teaching that the other is a foreign implant or an invented people. Neither has to agree whose claim is older or stronger, only that both are real and that neither people is going anywhere.',
+        giveA: 'Acknowledge Palestinians as a nation rooted in this land with a right to self-determination in it, and say so in schoolbooks and official language.',
+        giveB: 'Acknowledge the Jewish people\'s ancient, unbroken tie to the land and their right to self-determination in it; drop the language of colonists and crusaders.',
+        gain: 'The argument moves from "who belongs here" to "how do we share it", which is the only version of the argument that has a solution.',
+        precedents: [
+          'Good Friday Agreement (1998): "parity of esteem" for two national traditions sharing one territory.',
+          'Joint history textbooks: France–Germany (2006), Germany–Poland (2016).'
+        ]
+      }
+    },
+    {
+      id: 'y1948', kind: 'knot', label: '1948: Independence / Nakba', years: '1947–49', base: 95, efficacy: 0.6,
+      summary: 'One year, two names: the birth of a state and the destruction of a society.',
+      facts: 'UN General Assembly Resolution 181 (November 1947) recommended partition into Arab and Jewish states, with a special regime for Jerusalem. Fighting between Jewish and Arab groups followed the vote. Israel declared independence on 14 May 1948; forces from neighbouring Arab states then entered the war. Separate 1949 armistices left Israel holding territory beyond the UN plan, Egypt controlling Gaza, and Jordan controlling the West Bank. Many Palestinians were displaced and unable to return. The sources checked in the accompanying research note do not independently establish the casualty and displacement totals used in the perspectives below.',
+      a: 'The rebirth of Jewish sovereignty after two thousand years of exile and three years after the Holocaust. The Jewish leadership accepted partition and a small state; the Arab side chose war and lost it. It was a war of survival against five invading armies. Refugees are what wars produce, and about 850,000 Jews fled or were driven out of Arab countries in the years that followed, most of them absorbed by Israel.',
+      b: 'The Nakba, the catastrophe. A society was destroyed: more than 400 villages emptied and most later demolished, about 700,000 people driven out or fleeing in fear, and a refusal, written into law, to let them come home. Partition handed more than half the land to a third of the population against the will of the majority who lived there. The Nakba is not a past event but a continuing condition of statelessness and dispossession.',
+      needA: 'To have Israel\'s birth accepted as legitimate, not as an original sin to be undone.',
+      needB: 'To have their loss acknowledged as a wrong done to them, not as a self-inflicted accident of war.',
+      bridge: {
+        formula: 'Acknowledgement without a single verdict',
+        text: 'Neither side adopts the other\'s story. Each formally acknowledges that the other\'s story is true to its experience, and both agree that 1948 will be remembered, taught and mourned, but not reversed.',
+        giveA: 'Officially acknowledge the Nakba and Israel\'s share of responsibility for the displacement; stop penalising its commemoration; open the archives.',
+        giveB: 'Acknowledge the Jewish people\'s tie to the land and Israel\'s permanence; accept that acknowledgement is not a licence to undo 1948.',
+        gain: 'Israel gets legitimacy from the people whose consent matters most. Palestinians get the recognition of their history that decades of diplomacy never delivered.',
+        precedents: [
+          'Good Friday Agreement (1998): both national identities declared legitimate, with no ruling on whose history is right.',
+          '"Side by Side" (PRIME; Bar-On & Adwan): an Israeli–Palestinian schoolbook that prints both narratives on facing pages.',
+          'South Africa\'s Truth and Reconciliation Commission (1996–98): acknowledgement first, as the condition for a shared future.'
+        ]
+      }
+    },
+    {
+      id: 'refugees', kind: 'knot', label: 'Refugees & right of return', years: '1948 →', base: 85, efficacy: 0.65,
+      summary: 'An individual right that cannot be signed away, or a demand that would end the state.',
+      facts: 'UN General Assembly Resolution 194 (December 1948), paragraph 11, says refugees wishing to return to their homes and live at peace with their neighbours should be permitted to do so at the earliest practicable date. It also calls for compensation for those choosing not to return and for loss of or damage to property under international law or equity. The resolution alone does not settle enforceability, eligibility of descendants, or implementation. Israel barred many refugees from returning. The accompanying research note did not verify the current UNRWA registration total.',
+      a: 'A return of millions into Israel would end the Jewish majority and with it the Jewish state: it is the conflict\'s original aim pursued by other means. No other refugee population hands its status down the generations without limit. Israel absorbed the Jews driven out of Arab countries; the Arab world and a future Palestinian state should absorb Palestinian refugees.',
+      b: 'Return is an individual right under international law, not a bargaining chip, and it is the heart of the Palestinian cause. Millions remain stateless, many still in camps. A leader who signs it away signs away the reason the national movement exists. The injustice began with the refusal to let people go home, and it has never been remedied.',
+      needA: 'A guarantee that peace will not dissolve the state demographically.',
+      needB: 'Recognition that a wrong was done, and a real choice for each refugee family rather than a decision made over their heads.',
+      bridge: {
+        formula: 'Recognise the right, regulate the return',
+        text: 'The right and the suffering are acknowledged in principle. Implementation is a menu each family chooses from: citizenship in the State of Palestine, resettlement in a host or third country, compensation, and return to Israel itself up to an agreed number.',
+        giveA: 'Acknowledge the refugees\' suffering and its own part in causing it; admit an agreed number; pay into an international compensation fund.',
+        giveB: 'Accept that return will be mainly to the State of Palestine, not to Israel, and that carrying out the package ends the claim.',
+        gain: 'Refugees get citizenship, compensation and a choice. Israel gets finality: the refugee file is closed, not deferred. Jewish refugees from Arab countries have their claims heard too.',
+        precedents: [
+          'Clinton Parameters (2000): a menu of options, with admission to Israel at Israel\'s sovereign discretion.',
+          'Geneva Initiative (2003): a full model text agreed by unofficial Israeli and Palestinian negotiators.',
+          'Arab Peace Initiative (2002): a "just solution" to the refugee problem "to be agreed upon", that is, negotiated.',
+          'Dayton Agreement, Annex 7 (Bosnia, 1995): every refugee entitled to return or to compensation.'
+        ]
+      }
+    },
+    {
+      id: 'jerusalem', kind: 'knot', label: 'Jerusalem & the holy sites', years: '1967 →', base: 88, efficacy: 0.65,
+      summary: 'One city claimed whole by both, with a single hilltop sacred to each.',
+      facts: 'Israel captured East Jerusalem from Jordan in 1967 and applied its law there; its 1980 Jerusalem Law declared the united city its capital. UN Security Council Resolution 478 declared that law null and void, and most states do not recognise the annexation. The Temple Mount / Haram al-Sharif compound is administered by the Jordanian-backed Waqf under a "status quo": Muslims pray there, others may visit. Palestinians are close to 40% of the city\'s residents; most hold residency, not citizenship.',
+      a: 'Jerusalem has been the centre of Jewish life and prayer for three thousand years and is Israel\'s eternal, undivided capital. When Jordan ruled the Old City (1948–67), Jews were barred from the Western Wall and the Jewish Quarter\'s synagogues were destroyed. Only under Israel have all faiths had access. A divided city would be a front line again.',
+      b: 'East Jerusalem is occupied territory and the capital of the Palestinian state. Al-Aqsa is the third-holiest site in Islam and a national symbol. The annexation is illegal, and it is enforced through settlement building, home demolitions, evictions and revoked residency: a policy of pushing Palestinians out of their own city.',
+      needA: 'Guaranteed access to and safety at Judaism\'s holiest places, and a capital the world recognises.',
+      needB: 'A sovereign capital in the city, and custody of Al-Aqsa that cannot be eroded.',
+      bridge: {
+        formula: 'One open city, two capitals',
+        text: 'Jewish neighbourhoods under Israeli sovereignty, Arab neighbourhoods under Palestinian sovereignty, no wall through the middle, and a special regime for the Old City: the question of ultimate sovereignty over the holy sites is set aside in favour of agreed custodianship and guaranteed access.',
+        giveA: 'Accept a Palestinian capital in East Jerusalem and Muslim custodianship of the Haram al-Sharif.',
+        giveB: 'Accept Israeli sovereignty over the Western Wall, the Jewish Quarter and the Jewish neighbourhoods built since 1967; acknowledge the Jewish tie to the Temple Mount.',
+        gain: 'Israel gets what it has never had: a capital the world recognises. Palestinians get a capital. Worshippers of every faith get access guaranteed by treaty rather than by whoever holds the gate.',
+        precedents: [
+          'Clinton Parameters (2000): Arab areas Palestinian, Jewish areas Israeli.',
+          'Olmert proposal (2008): the Holy Basin administered by a five-party international trusteeship.',
+          'Israel–Jordan peace treaty (1994): Israel respects Jordan\'s special role at the Muslim holy shrines.'
+        ]
+      }
+    },
+    {
+      id: 'territory', kind: 'knot', label: '1967 lines, occupation & settlements', years: '1967 →', base: 92, efficacy: 0.7,
+      summary: 'Disputed heartland that guarantees security, or occupied land being taken piece by piece.',
+      facts: 'Israel has controlled the West Bank since the 1967 war. About 500,000 Israeli settlers live there, and more than 200,000 in East Jerusalem, alongside roughly 3 million Palestinians. The UN Security Council (Resolution 2334, 2016) and the International Court of Justice (2004, 2024) hold the settlements to be unlawful; Israel disputes this. At its narrowest, pre-1967 Israel is about 15 km wide.',
+      a: 'The territory was taken in a defensive war from Jordan, which had itself seized it in 1948: it is disputed, not occupied. Judea and Samaria are the cradle of Jewish history. The 1967 lines cannot be defended, because the coastal plain where most Israelis live lies beneath the West Bank hills. Israel left Gaza in 2005 and got rockets. Settlement is lawful, and it is security.',
+      b: 'This is the longest military occupation of modern times, over the 22% of historic Palestine that the PLO agreed to settle for. Settlements are illegal under the Fourth Geneva Convention and are sited to cut the land into pieces so that no state can exist. Daily life means permits, checkpoints, land seizures, home demolitions and military courts.',
+      needA: 'Borders it can defend, without uprooting hundreds of thousands of its citizens.',
+      needB: 'A contiguous, viable, sovereign state, not an archipelago.',
+      bridge: {
+        formula: 'The 1967 lines with equal swaps',
+        text: 'The border follows the pre-1967 line, adjusted by small, equal exchanges of land so that the large settlement blocs beside the line, where most settlers live, become part of Israel and Palestine receives territory of the same size.',
+        giveA: 'Withdraw from the great majority of the West Bank; evacuate or hand over settlements beyond the new border; freeze construction while talks run.',
+        giveB: 'Accept that the main settlement blocs stay in Israel; accept a phased withdrawal tied to security benchmarks.',
+        gain: 'Israel gets recognised, final borders with most settlers staying where they are. Palestine gets a contiguous state on territory equal in size to the West Bank and Gaza.',
+        precedents: [
+          'Taba talks (2001) and Olmert–Abbas talks (2008): the gap narrowed to a few percent of the land.',
+          'Geneva Initiative (2003): a detailed map with one-to-one swaps.',
+          'Egypt–Israel treaty (1979): full withdrawal from Sinai, settlements evacuated, demilitarised zones, international observers. It has held for over four decades.'
+        ]
+      }
+    },
+    {
+      id: 'security', kind: 'knot', label: 'Security: terror or resistance?', years: '1920s →', base: 96, efficacy: 0.6,
+      summary: 'Each side sees its own violence as defence and the other\'s as proof of intent.',
+      facts: 'Both peoples have suffered mass-casualty attacks on civilians. About 1,000 Israelis and more than 3,000 Palestinians were killed in the Second Intifada. On 7 October 2023 Hamas-led attackers killed about 1,200 people in Israel and took about 250 hostages. In the war that followed, tens of thousands of Palestinians in Gaza were killed, according to Gaza\'s Health Ministry, and most of the population was displaced. International law forbids targeting civilians, whoever does it.',
+      a: 'Every withdrawal has been answered with fire: leaving southern Lebanon in 2000 produced Hezbollah\'s arsenal, leaving Gaza in 2005 produced Hamas rule, rockets and 7 October. Organisations that murder civilians and call for Israel\'s destruction are terrorists, not a resistance. Israel cannot hand its citizens\' safety to anyone else: any Palestinian entity must be demilitarised, and Israel must keep its freedom to act.',
+      b: 'Palestinians are a stateless people under military rule with no army to protect them. The violence of occupation is daily and built into the system: raids, detention without trial, demolitions, blockade, settler attacks. It kills far more Palestinians than Palestinians kill Israelis. A people has the right to resist occupation. "Security" cannot mean security for Israelis only.',
+      needA: 'Never again to be defenceless: safety that does not depend on the other side\'s goodwill.',
+      needB: 'Protection from violence, and an end to rule by a foreign army.',
+      bridge: {
+        formula: 'Security for both, guaranteed by third parties',
+        text: 'A demilitarised Palestinian state with a strong internal security force; an international force on the borders for an agreed period; armed groups disarmed under independent verification; and both sides bound by the same rule: no violence against civilians, no exceptions.',
+        giveA: 'End military rule and incursions as benchmarks are met; rely on a multinational force and joint mechanisms rather than permanent unilateral control; hold settler violence to the same law.',
+        giveB: 'Accept demilitarisation; one government, one gun, with militias disarmed; renounce attacks on civilians without qualification.',
+        gain: 'Israelis get a border guarded by a state and by allies, not by a militia. Palestinians get what they have never had: a security force that protects them, and an end to military rule.',
+        precedents: [
+          'Northern Ireland: paramilitary weapons put "beyond use" under an independent international commission (1997–2005).',
+          'Sinai: the Multinational Force & Observers has monitored the Egypt–Israel border since 1982.',
+          'Israeli–Palestinian security coordination has operated, with interruptions, since the 1990s.'
+        ]
+      }
+    },
+    {
+      id: 'recognition', kind: 'knot', label: 'Mutual recognition', years: '1988 →', base: 80, efficacy: 0.65,
+      summary: 'Each side wants to hear a sentence the other believes would cost it everything.',
+      facts: 'In 1993 the PLO recognised "the right of the State of Israel to exist in peace and security", and Israel recognised the PLO as the representative of the Palestinian people, not a Palestinian state. A large majority of UN member states now recognise the State of Palestine; Israel does not. About one in five Israeli citizens is Arab. Hamas has never recognised Israel.',
+      a: 'Peace means the other side accepting that Israel is the nation-state of the Jewish people, here by right and here to stay. The refusal to say so, the maps without Israel, "from the river to the sea" and Hamas\'s charter show that the dispute is not about the 1967 borders but about Israel\'s existence.',
+      b: 'We recognised Israel in 1993 and received no state in return, only more settlements. Recognising a "Jewish state" asks us to endorse our own dispossession, to give up the refugees in advance, and to accept second-class status for Palestinian citizens of Israel. Meanwhile Israel\'s governments say openly that there will never be a Palestinian state.',
+      needA: 'To hear that the conflict is over, with no further claim waiting behind the agreement.',
+      needB: 'Equal standing: a state recognised as a right, not granted as a favour.',
+      bridge: {
+        formula: 'Two states for two peoples, said symmetrically',
+        text: 'Each recognises the other as the national home of its people, in the same sentence and at the same moment, with equal rights for minorities in both states written into the text.',
+        giveA: 'Recognise the State of Palestine as the national home of the Palestinian people; guarantee full equality for Israel\'s own Arab citizens.',
+        giveB: 'Recognise Israel as the national home of the Jewish people; declare the end of the conflict and of all claims.',
+        gain: 'Israel gets the sentence it has waited for since 1948, from the Palestinians and with it from the Arab world. Palestinians get a state by right, among the nations.',
+        precedents: [
+          'Arab Peace Initiative (2002): every Arab League state offers normal relations with Israel in return for withdrawal and a Palestinian state.',
+          'Geneva Initiative (2003): recognises "Palestine and Israel as the homelands of their respective peoples".',
+          'Good Friday Agreement (1998): people may identify as Irish, British or both.'
+        ]
+      }
+    },
+    {
+      id: 'peace_process', kind: 'knot', label: 'Who killed the peace process?', years: '1993–2014', base: 70, efficacy: 0.5,
+      summary: 'Two opposite accounts of the same failed talks, each proving the other never wanted a deal.',
+      facts: 'The Oslo Accords (1993–95) created the Palestinian Authority and set a five-year deadline for a final agreement, which was never reached. Prime Minister Rabin was assassinated in 1995 by an Israeli opponent of the process. The Camp David summit of July 2000 ended without agreement, and the Second Intifada began that September. Talks at Taba (2001) and between Olmert and Abbas (2008) came closer but were not concluded. There have been no negotiations since 2014.',
+      a: 'Israel said yes and the Palestinians said no. Barak in 2000 and Olmert in 2008 offered a state on nearly all the territory with a capital in Jerusalem. Arafat walked away and came back with a wave of suicide bombings; Abbas never answered. Israel took risks for peace and buried its dead. There is no partner.',
+      b: 'What was offered was not a state: territory cut into pieces, with Israel keeping the borders, the airspace, the water and the last word. While Israel negotiated, the number of settlers doubled. When its own prime minister made peace, he was murdered for it. Negotiations were a cover for taking the land.',
+      needA: 'To know that a deal would be final and would be kept.',
+      needB: 'To know that talks lead to a state by a date, not to an endless process.',
+      bridge: {
+        formula: 'Start from where they stopped',
+        text: 'Stop arguing about who walked away. Resume from the points already agreed at Taba and in 2008 instead of from zero, with a fixed timetable, a third party monitoring both sides\' obligations, and consequences for breaking them.',
+        giveA: 'Freeze settlement expansion while talks run; accept outside monitoring of its commitments.',
+        giveB: 'Negotiate from the agreed baseline without further preconditions; act against incitement and violence during talks; answer offers with counter-offers.',
+        gain: 'A process that can fail in public view, where the party that breaks its word is named by a referee and not by the other side\'s spokesman.',
+        precedents: [
+          'Good Friday Agreement: an outside chair (George Mitchell) and principles every party had to sign before entering talks.',
+          'Colombia–FARC accord (2016): "nothing is agreed until everything is agreed", with international verification of implementation.',
+          'The Roadmap (2003) set parallel obligations but had no enforcement, which is the flaw to fix.'
+        ]
+      }
+    },
+    {
+      id: 'gaza', kind: 'knot', label: 'Gaza: withdrawal or siege?', years: '2005 →', base: 94, efficacy: 0.6,
+      summary: 'Israel says it left and was attacked; Palestinians say it never left and locked the door.',
+      facts: 'Israel withdrew its troops and about 8,000 settlers from Gaza in 2005. Hamas won the 2006 Palestinian elections and seized Gaza by force in 2007; Israel and Egypt then imposed a blockade. Israel kept control of Gaza\'s airspace, coastline and most crossings. Wars followed in 2008–09, 2012, 2014, 2021 and from October 2023.',
+      a: 'Israel left Gaza completely, every soldier and every settler, and it could have become a Singapore. Hamas turned it into a fortress, spending aid on rockets and tunnels and ruling its own people by terror, and then carried out 7 October. The blockade is a lawful answer to an armed enemy next door, and Egypt keeps its border closed too.',
+      b: 'Israel never left; it locked the door from the outside. It controls the sky, the sea, the crossings, the electricity, even the population registry. Seventeen years of blockade wrecked the economy and trapped two million people, half of them children, in an open-air prison. That is collective punishment. The withdrawal was unilateral precisely so that there would be nothing to negotiate.',
+      needA: 'A Gaza from which no one can attack it again.',
+      needB: 'A Gaza that is open, rebuilt and joined to the rest of Palestine.',
+      bridge: {
+        formula: 'Reconstruction for demilitarisation',
+        text: 'An end to the blockade, rebuilding, and reunification with the West Bank under one Palestinian government, in exchange for the verified disarmament of armed groups and internationally supervised crossings.',
+        giveA: 'Lift the blockade in monitored stages; withdraw its forces; allow a seaport, reconstruction and a link to the West Bank.',
+        giveB: 'Hamas and other factions give up governing and give up their weapons; one authority, one security force; all hostages returned.',
+        gain: 'Israelis get a quiet southern border and their people home. Gazans get a future that is not the next war.',
+        precedents: [
+          'Agreement on Movement and Access (2005): EU monitors at the Rafah crossing.',
+          'The 2025 ceasefire framework, endorsed by the UN Security Council, provides for an international stabilisation force and a transitional administration.',
+          'Northern Ireland: prisoner releases and decommissioning traded step by step under outside verification.'
+        ]
+      }
+    },
+
+    /* ──────────────────────────── OUTCOMES ──────────────────────────── */
+    { id: 'camps', kind: 'outcome', label: 'Generations in refugee camps', years: '1948 →', base: 70,
+      desc: 'About 1.5 million registered refugees still live in 58 recognised camps in Gaza, the West Bank, Jordan, Lebanon and Syria. It is now the third and fourth generation; in Lebanon they are barred from owning property and from many professions.' },
+    { id: 'arab_wars', kind: 'outcome', fixed: true, label: 'Arab–Israeli wars', years: '1956 · 1967 · 1973', base: 35,
+      desc: 'Three interstate wars in twenty-five years. The 1967 war left Israel holding the West Bank, Gaza, Sinai and the Golan, and so created the occupation knot.' },
+    { id: 'lebanon', kind: 'outcome', label: 'Lebanon wars & Hezbollah front', years: '1978 →', base: 60,
+      desc: 'The PLO\'s armed presence in Lebanon led to Israel\'s invasions of 1978 and 1982; Hezbollah grew out of the occupation that followed. The front reopened in 2006 and again in 2023–24.' },
+    { id: 'intifada1', kind: 'outcome', fixed: true, label: 'First Intifada', years: '1987–93', base: 30,
+      desc: 'A mass Palestinian uprising against military rule, begun in Gaza\'s Jabalia refugee camp in December 1987. It pushed both sides towards Oslo, and it saw the founding of Hamas.' },
+    { id: 'intifada2', kind: 'outcome', fixed: true, label: 'Second Intifada', years: '2000–05', base: 45,
+      desc: 'It began in September 2000, weeks after Camp David collapsed. About 1,000 Israelis and more than 3,000 Palestinians were killed. It broke Israel\'s peace camp and produced the separation barrier.' },
+    { id: 'terror', kind: 'outcome', label: 'Attacks on Israeli civilians', years: '', base: 85,
+      desc: 'Suicide bombings, shootings, stabbings and rocket fire aimed at civilians: the strongest single driver of Israeli opposition to any withdrawal.' },
+    { id: 'oct7', kind: 'outcome', fixed: true, label: '7 October 2023 attack', years: '2023', base: 100,
+      desc: 'The Hamas-led attack of 7 October 2023 killed about 1,200 people in Israel, the deadliest day for Jews since the Holocaust, and about 250 were taken hostage. The war that followed devastated Gaza.' },
+    { id: 'gaza_human', kind: 'outcome', label: 'Humanitarian catastrophe in Gaza', years: '2023 →', base: 95,
+      desc: 'Tens of thousands killed according to Gaza\'s Health Ministry, most of the 2.1 million residents displaced, most homes damaged or destroyed, and famine confirmed in part of the Strip in 2025.' },
+    { id: 'settler_violence', kind: 'outcome', label: 'Settler violence & displacement', years: '', base: 75,
+      desc: 'Attacks on Palestinian villages, outposts built on seized land and the displacement of herding communities in the West Bank: sharply up since 2023 and rarely prosecuted.' },
+    { id: 'hamas', kind: 'outcome', label: 'Rise of Hamas & rejectionism', years: '1987 →', base: 85,
+      desc: 'Founded in 1987, Hamas rejected Oslo, bombed it, won the 2006 election and took Gaza in 2007. It gains whenever diplomacy delivers nothing.' },
+    { id: 'far_right', kind: 'outcome', label: 'Rise of the annexationist right', years: '', base: 75,
+      desc: 'Parties that reject any Palestinian state and seek to annex the West Bank moved from the fringe into government, with control over settlement policy and policing.' },
+    { id: 'no_partner', kind: 'outcome', label: '"No partner": collapse of trust', years: '2000 →', base: 90,
+      desc: 'Majorities on each side believe the other will never accept them. This belief makes every concession look like suicide, and it feeds straight back into the knots.' },
+    { id: 'paralysis', kind: 'outcome', label: 'Diplomatic paralysis', years: '2014 →', base: 80,
+      desc: 'No final-status negotiations since April 2014. The conflict is managed rather than solved, until it explodes.' },
+    { id: 'regional', kind: 'outcome', label: 'Regional escalation', years: '2023 →', base: 70,
+      desc: 'Exchanges of fire with Hezbollah, direct strikes between Israel and Iran, and Houthi attacks on Red Sea shipping: the local conflict as the trigger of a regional one.' },
+    { id: 'isolation', kind: 'outcome', label: 'Lawfare & isolation', years: '', base: 60,
+      desc: 'Proceedings at the International Court of Justice, arrest warrants from the International Criminal Court, sanctions on settlers, boycott campaigns, and a growing list of states recognising Palestine.' },
+    { id: 'al_aqsa', kind: 'outcome', label: 'Clashes at Al-Aqsa / Temple Mount', years: '1929 →', base: 65,
+      desc: 'Recurring violence at the compound (1929, 1990, 1996, 2000, 2021), each time spreading far beyond it.' },
+    { id: 'pa_weak', kind: 'outcome', label: 'Weak, divided Palestinian leadership', years: '2007 →', base: 70,
+      desc: 'The Fatah–Hamas split since 2007, no national elections since 2006, and a Palestinian Authority that many of its own people see as a subcontractor of the occupation.' },
+    { id: 'normalization', kind: 'outcome', label: 'Stalled Arab–Israeli normalisation', years: '', base: 50,
+      desc: 'The Abraham Accords went around the Palestinian question. The larger prize, Saudi–Israeli normalisation, remains tied to a path to a Palestinian state.' }
+  ],
+
+  edges: [
+    // knot → knot
+    ['land', 'y1948', 0.30, 'If each people accepts the other as native to the land, 1948 stops being a verdict on who the intruder is.'],
+    ['land', 'recognition', 0.30, 'Accepting the other\'s roots is most of what "recognition" asks for.'],
+    ['y1948', 'refugees', 0.35, 'Acknowledging the displacement takes denial out of the refugee file, so it can be negotiated as a practical question.'],
+    ['y1948', 'recognition', 0.20, 'Once 1948 is no longer being re-fought, recognising the other\'s state stops feeling like surrendering the past.'],
+    ['security', 'gaza', 0.20, 'Agreed security arrangements are what make lifting the blockade thinkable.'],
+
+    // knot → outcome
+    ['y1948', 'arab_wars', 0.45, 'The wars of 1956, 1967 and 1973 were fought by states that refused to accept the outcome of 1948.'],
+    ['refugees', 'camps', 0.60, 'A choice-and-compensation package gives refugees citizenship and a future somewhere, instead of open-ended limbo.'],
+    ['refugees', 'lebanon', 0.25, 'Armed factions based in Lebanon\'s refugee camps were the trigger for the 1982 war; settled refugees remove that front\'s original cause.'],
+    ['jerusalem', 'al_aqsa', 0.60, 'An agreed regime for the compound removes each side\'s standing fear that the other is about to change the rules.'],
+    ['territory', 'settler_violence', 0.60, 'An agreed border ends the contest over every hilltop: each settlement is either inside Israel or being evacuated.'],
+    ['territory', 'intifada1', 0.60, 'The first uprising was a revolt against twenty years of military rule.'],
+    ['territory', 'intifada2', 0.25, 'Settlement growth during the Oslo years convinced many Palestinians that talks would never end the occupation.'],
+    ['territory', 'isolation', 0.50, 'Most court cases, sanctions and boycott campaigns target the occupation and the settlements specifically.'],
+    ['territory', 'far_right', 0.30, 'With a final border there is no territory left to annex, and the annexationist programme loses its object.'],
+    ['territory', 'hamas', 0.15, 'A state won by negotiation is the strongest argument against those who say only force works.'],
+    ['territory', 'pa_weak', 0.25, 'A Palestinian Authority that delivers a state, rather than policing an occupation, regains legitimacy.'],
+    ['security', 'terror', 0.40, 'Demilitarisation and joint enforcement shrink the space armed groups have to operate in.'],
+    ['security', 'far_right', 0.25, 'Israelis who feel safe stop voting for parties that promise never to withdraw.'],
+    ['recognition', 'no_partner', 0.20, 'Explicit, symmetric recognition answers each side\'s core suspicion: that the other wants all of the land.'],
+    ['recognition', 'normalization', 0.50, 'The Arab Peace Initiative offers full normal relations in exchange for a Palestinian state.'],
+    ['peace_process', 'no_partner', 0.25, 'A shared account of why the talks failed undercuts the claim that the other side never wanted a deal.'],
+    ['peace_process', 'paralysis', 0.35, 'Talks that resume from an agreed baseline, with a referee, are harder to walk away from.'],
+    ['peace_process', 'intifada2', 0.30, 'The uprising followed directly on the collapse at Camp David.'],
+    ['gaza', 'oct7', 0.30, 'An open, governed, demilitarised Gaza is not the sealed enclave the attack was launched from.'],
+    ['gaza', 'gaza_human', 0.50, 'Lifting the blockade and rebuilding address the conditions directly.'],
+    ['gaza', 'hamas', 0.20, 'The blockade economy and the absence of any alternative are what kept Hamas in power.'],
+
+    // outcome → outcome
+    ['camps', 'hamas', 0.15, 'The camps are where armed groups recruit most easily.'],
+    ['al_aqsa', 'intifada2', 0.25, 'The Second Intifada began with a visit to the compound in September 2000.'],
+    ['al_aqsa', 'oct7', 0.10, 'Hamas named its attack "Al-Aqsa Flood"; the site is its most effective rallying cry.'],
+    ['intifada1', 'hamas', 0.10, 'Hamas was founded in the first weeks of the uprising.'],
+    ['intifada2', 'no_partner', 0.10, 'The suicide bombings of those years persuaded most Israelis that concessions bring attacks.'],
+    ['terror', 'far_right', 0.15, 'Each attack moves voters towards parties that reject any withdrawal.'],
+    ['terror', 'no_partner', 0.15, 'Attacks on civilians are read as the other side\'s real answer.'],
+    ['hamas', 'terror', 0.30, 'A weaker Hamas means fewer attacks and fewer rockets.'],
+    ['hamas', 'oct7', 0.30, 'The attack was planned and carried out by Hamas\'s armed wing.'],
+    ['hamas', 'pa_weak', 0.35, 'The Fatah–Hamas split is the main reason Palestinians have no single leadership able to sign a deal.'],
+    ['oct7', 'gaza_human', 0.40, 'The destruction of Gaza is the direct result of the war that followed the attack.'],
+    ['oct7', 'regional', 0.50, 'Hezbollah, the Houthis and Iran entered the fight in the name of Gaza.'],
+    ['oct7', 'isolation', 0.25, 'The conduct of the war is the subject of the cases in The Hague.'],
+    ['oct7', 'no_partner', 0.15, 'For Israelis the attack, and for Palestinians the war, confirmed the worst they believed of each other.'],
+    ['oct7', 'normalization', 0.30, 'Saudi–Israeli talks were frozen by the war.'],
+    ['far_right', 'settler_violence', 0.25, 'Ministers who back the settler movement set the tone for enforcement.'],
+    ['far_right', 'paralysis', 0.12, 'A government that rejects a Palestinian state in principle has nothing to negotiate.'],
+    ['pa_weak', 'paralysis', 0.12, 'A leadership without a mandate cannot make concessions that will hold.'],
+    ['pa_weak', 'hamas', 0.15, 'Hamas grows in the space a discredited Authority leaves empty.'],
+    ['no_partner', 'paralysis', 0.30, 'Nobody negotiates with a side they believe will never agree.'],
+    ['lebanon', 'regional', 0.20, 'The Lebanese front is the shortest path from a local war to a regional one.'],
+
+    // feedback: outcomes that tighten the knots again
+    ['arab_wars', 'territory', 0.20, 'Without the 1967 war there is no occupation to dispute.'],
+    ['far_right', 'territory', 0.12, 'A weaker annexationist camp means less pressure to expand settlements.'],
+    ['hamas', 'gaza', 0.20, 'Hamas rule is Israel\'s stated reason for the blockade.'],
+    ['no_partner', 'security', 0.15, 'With some trust, each side reads the other\'s moves less as preparation for attack.'],
+    ['no_partner', 'recognition', 0.15, 'It is easier to say the sentence the other wants to hear when you believe they mean theirs.'],
+    ['no_partner', 'refugees', 0.08, 'Trust lets each side believe the other\'s assurance that the package really is the end of the claim.'],
+    ['no_partner', 'jerusalem', 0.08, 'Shared custody of a holy site is only workable between parties with some trust.']
+  ]
+};
+
+/* Knots propagation model.
+ *
+ * Every node has a baseline "heat". Each incoming edge carries a weight: the share
+ * of the node's heat that is attributed to that source. Whatever is left over is
+ * the node's own, intrinsic share.
+ *
+ *   ratio(n) = intrinsic(n) + Σ weight(p→n) · ratio(p)          (1 = baseline)
+ *
+ * Agreeing on a knot multiplies its ratio by (1 − efficacy · strength). Completed
+ * historical events are fixed at 1: their incoming arrows explain history but
+ * cannot transmit hypothetical relief into the past. Other ratios represent
+ * current or future tension, not a change in the underlying recorded events.
+ * The graph has feedback loops, so we iterate to a fixed point; incoming weights
+ * are capped below 1, which guarantees convergence.
+ */
+(function (root) {
+  'use strict';
+
+  var MAX_INCOMING = 0.9;
+
+  function efficacy1948(terms, pressure) {
+    return 0.3 * terms.filter(Boolean).length * (pressure ? 0.5 : 1);
+  }
+
+  function build(data) {
+    var byId = {};
+    data.nodes.forEach(function (n) { byId[n.id] = n; });
+    var incoming = {}, outgoing = {};
+    data.nodes.forEach(function (n) { incoming[n.id] = []; outgoing[n.id] = []; });
+    data.edges.forEach(function (e) {
+      var edge = { src: e[0], tgt: e[1], w: e[2], why: e[3] || '' };
+      if (!byId[edge.src] || !byId[edge.tgt]) throw new Error('Edge references unknown node: ' + edge.src + ' → ' + edge.tgt);
+      incoming[edge.tgt].push(edge);
+      outgoing[edge.src].push(edge);
+    });
+    // Cap the total incoming weight so every node keeps an intrinsic share.
+    data.nodes.forEach(function (n) {
+      var sum = incoming[n.id].reduce(function (s, e) { return s + e.w; }, 0);
+      if (sum > MAX_INCOMING) incoming[n.id].forEach(function (e) { e.w = e.w * MAX_INCOMING / sum; });
+    });
+    var edges = [];
+    data.nodes.forEach(function (n) { outgoing[n.id].forEach(function (e) { edges.push(e); }); });
+    return { nodes: data.nodes, byId: byId, incoming: incoming, outgoing: outgoing, edges: edges };
+  }
+
+  /** resolved: Set of knot ids; strength: 0..1 (how fully the agreements are carried out). */
+  function simulate(graph, resolved, strength) {
+    if (strength === undefined) strength = 1;
+    var ratio = {};
+    graph.nodes.forEach(function (n) { ratio[n.id] = 1; });
+    for (var it = 0; it < 200; it++) {
+      var maxDelta = 0;
+      graph.nodes.forEach(function (n) {
+        if (n.fixed) { ratio[n.id] = 1; return; }
+        var inc = graph.incoming[n.id], sumW = 0, acc = 0;
+        for (var i = 0; i < inc.length; i++) { sumW += inc[i].w; acc += inc[i].w * ratio[inc[i].src]; }
+        var r = (1 - sumW) + acc;
+        if (resolved.has(n.id)) r *= (1 - (n.efficacy || 0) * strength);
+        maxDelta = Math.max(maxDelta, Math.abs(r - ratio[n.id]));
+        ratio[n.id] = r;
+      });
+      if (maxDelta < 1e-7) break;
+    }
+    return ratio;
+  }
+
+  /** Overall tension, 100 = baseline's baseline. Heat-weighted mean of all node ratios. */
+  function index(graph, ratio) {
+    var num = 0, den = 0;
+    graph.nodes.forEach(function (n) { num += n.base * ratio[n.id]; den += n.base; });
+    return 100 * num / den;
+  }
+
+  /** For each knot: how much further the index falls if that knot is agreed next,
+   *  given the knots already agreed (none by default). Already-agreed knots score 0. */
+  function leverage(graph, strength, resolved) {
+    resolved = resolved || new Set();
+    var now = index(graph, simulate(graph, resolved, strength));
+    return graph.nodes.filter(function (n) { return n.kind === 'knot'; }).map(function (n) {
+      if (resolved.has(n.id)) return { id: n.id, drop: 0 };
+      var next = new Set(resolved); next.add(n.id);
+      return { id: n.id, drop: now - index(graph, simulate(graph, next, strength)) };
+    }).sort(function (x, y) { return y.drop - x.drop; });
+  }
+
+  root.KnotsSim = { build: build, simulate: simulate, index: index, leverage: leverage, efficacy1948: efficacy1948 };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* Knots — interactive map of the disputes a conflict is tied with. */
+(function () {
+  'use strict';
+
+  var DATA = globalThis.KNOTS_DATA, Sim = globalThis.KnotsSim;
+  var G = Sim.build(DATA);
+  var KNOTS = DATA.nodes.filter(function (n) { return n.kind === 'knot'; });
+
+  var INK = '#efefef', INK2 = '#9c9c9c', PLANE = '#0b0b0b';
+  var SIDE_A = '#338ced', SIDE_B = '#00a888', GOOD = '#0aac23';
+  var HEAT_LO = [61, 42, 42], HEAT_HI = [235, 98, 99];
+  var reduceMotion = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  var S = {
+    selected: null, hover: null,
+    resolved: new Set(), strength: 1,
+    target: Sim.simulate(G, new Set(), 1), shown: {},
+    view: { x: 0, y: 0, k: 1 }, userMoved: false,
+    alpha: 0, tableOpen: false
+  };
+  DATA.nodes.forEach(function (n) { S.shown[n.id] = 1; n.past = !!n.fixed; });
+  S.then = true;
+  function setThen(v) { S.then = v; DATA.nodes.forEach(function (n) { n.fixed = n.past && !v; }); }
+  setThen(true);
+
+  /* ───────────────────────── DOM helpers ───────────────────────── */
+  function append(el, c) {
+    if (c == null || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { append(el, x); }); return; }
+    el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+    return el;
+  }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+  function pct(x) { return Math.round(x * 100); }
+  function heatNow(n) { return n.base * S.target[n.id]; }
+  function dropPct(n) { return Math.round((1 - S.target[n.id]) * 100); }
+
+  /* ───────────────────────── Layout (force simulation) ───────────────────────── */
+  var P = {};
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function seedLayout() {
+    var rand = rng(7);
+    KNOTS.forEach(function (n, i) {
+      var a = i / KNOTS.length * Math.PI * 2 - Math.PI / 2;
+      P[n.id] = { x: Math.cos(a) * 230, y: Math.sin(a) * 170, vx: 0, vy: 0 };
+    });
+    DATA.nodes.forEach(function (n, i) {
+      if (P[n.id]) return;
+      var sx = 0, sy = 0, c = 0;
+      G.incoming[n.id].forEach(function (e) { var p = P[e.src]; if (p) { sx += p.x; sy += p.y; c++; } });
+      var a = (c ? Math.atan2(sy, sx) : i) + (rand() - 0.5) * 0.9;
+      var d = 380 + rand() * 80;
+      P[n.id] = { x: Math.cos(a) * d * 1.25, y: Math.sin(a) * d * 0.8, vx: 0, vy: 0 };
+    });
+  }
+  function baseRadius(n) { return n.id === 'y1948' ? 40 : n.kind === 'knot' ? 11 + n.base * 0.13 : 5 + n.base * 0.11; }
+  function radius(n) {
+    var r = S.shown[n.id];
+    return baseRadius(n) * (n.kind === 'knot' ? 0.62 + 0.38 * r : 0.5 + 0.5 * r);
+  }
+  function tick(alpha) {
+    var ns = DATA.nodes, i, j, a, b, dx, dy, d, d2, f;
+    for (i = 0; i < ns.length; i++) {
+      a = P[ns[i].id];
+      for (j = i + 1; j < ns.length; j++) {
+        b = P[ns[j].id];
+        dx = (b.x - a.x) * 0.72; dy = b.y - a.y;       // labels are wide: push harder sideways
+        d2 = dx * dx + dy * dy; if (d2 < 1) { dx = 1; dy = 0; d2 = 1; }
+        d = Math.sqrt(d2); f = 30000 / d2;
+        a.vx -= dx / d * f; a.vy -= dy / d * f; b.vx += dx / d * f; b.vy += dy / d * f;
+      }
+    }
+    G.edges.forEach(function (e) {
+      a = P[e.src]; b = P[e.tgt];
+      dx = b.x - a.x; dy = b.y - a.y; d = Math.sqrt(dx * dx + dy * dy) || 1;
+      f = (d - 165) * 0.018 * (0.5 + e.w);
+      a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+    });
+    ns.forEach(function (n) {
+      var p = P[n.id];
+      if (p.held) { p.vx = p.vy = 0; return; }
+      p.vx -= p.x * 0.0035; p.vy -= p.y * 0.0075;
+      p.vx *= 0.84; p.vy *= 0.84;
+      p.x += p.vx * alpha; p.y += p.vy * alpha;
+    });
+  }
+
+  /* ───────────────────────── Shell ───────────────────────── */
+  var root = document.getElementById('app') || document.body.appendChild(h('div', { id: 'app' }));
+  clear(root);
+
+  var elIndex = h('span', { class: 'meter-value', text: '100' });
+  var elIndexBar = h('span', { class: 'meter-fill' });
+  var elIndexNote = h('span', { class: 'meter-note' });
+  var elStrengthVal = h('span', { class: 'strength-val', text: '100%' });
+  var elStrength = h('input', {
+    type: 'range', min: '0', max: '100', step: '5', value: '100', id: 'strength', class: 'strength',
+    oninput: function () { S.strength = +elStrength.value / 100; elStrengthVal.textContent = elStrength.value + '%'; recompute(); }
+  });
+  var dealTimer = null;
+  function stopDeal() { clearInterval(dealTimer); dealTimer = null; }
+  function findDeal() {
+    stopDeal(); S.resolved.clear(); terms = [true, true]; pressure = false; S.selected = null; recompute(); panel.scrollTop = 0;
+    dealTimer = setInterval(function () {
+      var best = Sim.leverage(G, S.strength, S.resolved)[0];
+      if (!best || best.drop <= 0) { stopDeal(); return; }
+      S.resolved.add(best.id); recompute(); if (S.resolved.size === KNOTS.length) stopDeal();
+    }, 1300);
+  }
+  var btnDeal = h('button', { class: 'btn btn-find', type: 'button', text: 'Find the deal', onclick: findDeal });
+  var btnAll = h('button', { class: 'btn', type: 'button', text: 'Settle all', onclick: function () { stopDeal();
+    terms = [true, true];
+    KNOTS.forEach(function (k) { S.resolved.add(k.id); }); recompute();
+  } });
+  var btnReset = h('button', { class: 'btn', type: 'button', text: 'Reset', onclick: function () { stopDeal(); S.resolved.clear(); terms=[true,true];pressure=false;S.strength=1;elStrength.value=100;elStrengthVal.textContent='100%'; recompute(); } });
+  var btnTable = h('button', { class: 'btn', type: 'button', 'aria-pressed': 'false', text: 'Table', onclick: function () {
+    S.tableOpen = !S.tableOpen; btnTable.setAttribute('aria-pressed', String(S.tableOpen)); renderTable();
+  } });
+  var bThen = h('button', { type: 'button', text: 'Settled at the time', onclick: function () { setThen(true); recompute(); } });
+  var bNow = h('button', { type: 'button', text: 'Settled today', onclick: function () { setThen(false); recompute(); } });
+  var btnExplore = h('button', { class: 'btn', type: 'button', text: 'Explore 1948 →', onclick: function () { select('y1948'); } });
+
+  var canvas = h('canvas', { class: 'graph', role: 'img', 'aria-label': 'Map of the knots of the conflict and the outcomes they feed. Use the list beside the map, or the Table button, to reach every node.' });
+  var tip = h('div', { class: 'tip', hidden: true });
+  var tableWrap = h('div', { class: 'table-wrap', hidden: true });
+  var panel = h('aside', { class: 'panel', 'aria-live': 'polite' });
+
+  function chip(cls) { return h('span', { class: 'chip ' + cls, 'aria-hidden': 'true' }); }
+  var legend = h('div', { class: 'legend' },
+    h('div', { class: 'legend-row' }, chip('chip-knot'), h('span', { text: 'Knot: one point, two readings' })),
+    h('div', { class: 'legend-row' }, chip('chip-outcome'), h('span', { text: 'Conflict it feeds' })),
+    h('div', { class: 'legend-row' }, chip('chip-agreed'), h('span', { text: 'Settled' })),
+    h('div', { class: 'legend-hint', text: 'Double-click a knot to settle it' })
+  );
+
+  /* Conflicts by year: outline = what happened, fill = heat left in this scenario. */
+  var TL = [ // id, label, lane, spans, label side
+    ['arab_wars','Arab–Israeli wars',0,[[1956,1957],[1967,1968],[1973,1974]],'r'], ['oct7','7 October attack',0,[[2023.7,2024.5]],'l'],
+    ['intifada1','First Intifada',1,[[1987.9,1993.7]],'l'], ['intifada2','Second Intifada',1,[[2000.7,2005]],'r'],
+    ['lebanon','Lebanon wars, Hezbollah front',2,[[1978,2026.9]],'l'], ['camps','Generations in refugee camps',3,[[1948.4,2026.9]],'in'],
+    ['al_aqsa','Clashes at Al-Aqsa / Temple Mount',4,[[1990,1991],[1996,1997],[2000.6,2001.6],[2021,2022]],'l'],
+    ['hamas','Rise of Hamas',5,[[1987.9,2026.9]],'l'], ['gaza_human','Catastrophe in Gaza',6,[[2023.8,2026.9]],'l']].filter(function (d) { return G.byId[d[0]]; });
+  var tlHead = h('h2'), tlPlot = h('div', { class: 'tl-plot' }), timeline = h('section', { class: 'tl', 'aria-label': 'Conflicts by year' }, tlHead, tlPlot), tlRef = {};
+  (function () {
+    var x = function (y) { return (y - 1945) / 82.5 * 100; };
+    for (var y = 1950; y <= 2020; y += 10) append(tlPlot, [h('span', { class: 'tl-grid', style: 'left:' + x(y) + '%' }), h('span', { class: 'tl-year', style: 'left:' + x(y) + '%', text: String(y) })]);
+    TL.forEach(function (d) {
+      var top = d[2] * 19, ref = tlRef[d[0]] = { bars: [], fills: [] };
+      d[3].forEach(function (sp) { var f = h('i'), b = h('button', { class: 'tl-bar', type: 'button', 'aria-label': d[1] + ' ' + Math.floor(sp[0]), style: 'top:' + top + 'px;left:' + x(sp[0]) + '%;width:' + (x(sp[1]) - x(sp[0])) + '%', onclick: function () { select(d[0]); } }, f); ref.bars.push(b); ref.fills.push(f); append(tlPlot, b); });
+      var a = d[3][0][0], z = d[3][d[3].length - 1][1]; ref.drop = h('b');
+      append(tlPlot, h('span', { class: 'tl-lab' + (d[4] === 'in' ? ' over' : ''), style: 'top:' + top + 'px;' + (d[4] === 'l' ? 'right:' + (100 - x(a)) + '%' : 'left:' + x(d[4] === 'in' ? a : z) + '%') }, d[1], ref.drop));
+    });
+  })();
+  function renderTimeline() {
+    clear(tlHead); append(tlHead, [S.then ? 'If the knots had been settled at the time' : 'If the knots are settled today', h('span', { text: !S.resolved.size ? 'Settle a knot and watch the conflicts it feeds drain' : S.then ? 'Outline: what happened. Fill: how much fuel is left in the model' : 'Past wars stay full: they already happened' })]);
+    TL.forEach(function (d) { var t = S.target[d[0]], ref = tlRef[d[0]], p = Math.round((1 - t) * 100);
+      ref.fills.forEach(function (f) { f.style.height = (t * 100).toFixed(1) + '%'; f.style.opacity = (0.35 + 0.65 * t).toFixed(2); });
+      ref.bars.forEach(function (b) { b.classList.toggle('on', S.selected === d[0]); }); ref.drop.textContent = p >= 1 ? '−' + p + '%' : ''; });
+  }
+  function eases() {
+    if (!S.resolved.size) return null;
+    var l = DATA.nodes.filter(function (n) { return n.kind === 'outcome' && dropPct(n) >= 1; }).sort(function (a, b) { return S.target[a.id] - S.target[b.id]; }).slice(0, 7);
+    return section(S.then ? 'Which conflicts would have had less fuel' : 'What eases from here', null, h('ul', { class: 'eases' }, l.map(function (n) { return h('li', null, h('span', { text: n.label }), h('span', { class: 't' }, h('i', { style: 'width:' + dropPct(n) + '%' })), h('b', { text: '−' + dropPct(n) + '%' })); })));
+  }
+  function deals() {
+    if (!S.resolved.size) return null;
+    var done = new Set(), ids = Array.from(S.resolved);
+    return section('The deal, point by point', 'What each side gives, and the tension index after each step.', ids.map(function (id, i) {
+      var k = G.byId[id], b = k.bridge; done.add(id);
+      var v = Math.round(Sim.index(G, Sim.simulate(G, done, S.strength)));
+      return h('article', { class: 'deal' }, h('header', null, h('button', { type: 'button', onclick: function () { select(id); } }, k.label), h('b', { text: String(v) })),
+        h('strong', { text: b.formula }), h('p', null, chip('chip-a'), h('span', { text: DATA.sides.aShort + ': ' + b.giveA })), h('p', null, chip('chip-b'), h('span', { text: DATA.sides.bShort + ': ' + b.giveB })));
+    }));
+  }
+
+  append(root, h('div', { class: 'shell' },
+    h('header', { class: 'top' },
+      h('div', { class: 'brand' },
+        h('h1', null, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }), 'Knots'),
+        h('p', { class: 'brand-sub', text: DATA.title + ' · settle a disputed point, see which conflicts lose their fuel' })
+      ),
+      h('div', { class: 'meter', role: 'group', 'aria-label': 'Overall tension index' },
+        h('span', { class: 'meter-label', text: 'Modeled tension index' }),
+        elIndex,
+        h('span', { class: 'meter-track' }, elIndexBar),
+        elIndexNote
+      ),
+      h('div', { class: 'controls' },
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'When the knots are settled' }, bThen, bNow),
+        h('label', { class: 'strength-wrap', for: 'strength' }, h('span', { text: 'Kept' }), elStrength, elStrengthVal),
+        btnDeal, btnAll, btnReset, btnTable
+      )
+    ),
+    h('main', { class: 'main' },
+      h('section', { class: 'stage' }, h('div', { class: 'canvas-wrap' }, canvas, tip, tableWrap), legend, timeline),
+      panel
+    )
+  ));
+
+  /* ───────────────────────── State changes ───────────────────────── */
+  var terms=[true,true], pressure=false;
+  function scenarioResult(selectedTerms, limited) {
+    var old = G.byId.y1948.efficacy;
+    G.byId.y1948.efficacy = Sim.efficacy1948(selectedTerms, limited);
+    var ratios = Sim.simulate(G, selectedTerms.some(Boolean) ? new Set(['y1948']) : new Set(), 1);
+    var result = { index: Sim.index(G, ratios), refugees: ratios.refugees, recognition: ratios.recognition };
+    G.byId.y1948.efficacy = old;
+    return result;
+  }
+  function use1948Scenario(nextTerms, nextPressure) {
+    terms = nextTerms.slice(); pressure = nextPressure;
+    S.resolved.clear();
+    if (terms.some(Boolean)) S.resolved.add('y1948');
+    S.strength = 1; elStrength.value = 100; elStrengthVal.textContent = '100%';
+    recompute();
+  }
+  function lab() {
+    var box = h('section', { class: 'lab', 'aria-label': '1948 scenario comparison' });
+    var presets = [
+      { label: 'Baseline', terms: [false, false], pressure: false },
+      { label: 'One term', terms: [true, false], pressure: false },
+      { label: 'Both terms', terms: [true, true], pressure: false },
+      { label: 'Both + pressure', terms: [true, true], pressure: true }
+    ];
+    append(box, h('h3', { text: 'Compare 1948 scenarios' }));
+    append(box, h('p', { text: 'Try a preset, then adjust the terms or implementation. Presets clear other agreements and set implementation to 100%.' }));
+    append(box, h('div', { class: 'scenario-actions', role: 'group', 'aria-label': '1948 scenario presets' }, presets.map(function (preset, i) {
+      var active = S.resolved.size === (preset.terms.some(Boolean) ? 1 : 0) &&
+        S.resolved.has('y1948') === preset.terms.some(Boolean) && S.strength === 1 &&
+        terms.every(function (term, i) { return term === preset.terms[i]; }) && pressure === preset.pressure;
+      return h('button', { class: 'btn', type: 'button', 'data-repaint-focus': 'preset-' + i,
+        'aria-pressed': String(active), text: preset.label,
+        onclick: function () { use1948Scenario(preset.terms, preset.pressure); } });
+    })));
+    var choices = h('fieldset', null, h('legend', { text: 'Acknowledgement terms and constraint' }));
+    ['Recognize Jewish national self-determination', 'Acknowledge Palestinian displacement and loss', 'Assume electoral pressure limits follow-through'].forEach(function (label, i) {
+      var input = h('input', { type: 'checkbox', 'data-repaint-focus': 'term-' + i, onchange: function (event) {
+        if (i === 2) pressure = event.target.checked; else terms[i] = event.target.checked;
+        if (!terms.some(Boolean)) S.resolved.delete('y1948');
+        recompute();
+      } });
+      input.checked = i === 2 ? pressure : terms[i];
+      append(choices, h('label', null, input, h('span', { text: label })));
+    });
+    append(box, choices);
+    var rows = [
+      ['Baseline', [false, false], false],
+      ['One term', [true, false], false],
+      ['Both terms', [true, true], false],
+      ['Both + pressure', [true, true], true]
+    ];
+    append(box, h('table', { class: 'scenario-table' },
+      h('caption', { class: 'note', text: 'Illustrative model outputs at 100% implementation; lower values mean less modeled current heat.' }),
+      h('thead', null, h('tr', null,
+        h('th', { scope: 'col', text: 'Scenario' }), h('th', { scope: 'col', text: 'Index' }),
+        h('th', { scope: 'col', text: 'Refugees' }), h('th', { scope: 'col', text: 'Recognition' }))),
+      h('tbody', null, rows.map(function (row) {
+        var result = scenarioResult(row[1], row[2]);
+        return h('tr', null, h('th', { scope: 'row', text: row[0] }),
+          h('td', { text: result.index.toFixed(1) }),
+          h('td', { text: Math.round((1 - result.refugees) * 100) + '% lower' }),
+          h('td', { text: Math.round((1 - result.recognition) * 100) + '% lower' }));
+      }))));
+    append(box, h('p', { class: 'current', text: 'Current map: index ' + elIndex.textContent +
+      ' · refugees ' + dropPct(G.byId.refugees) + '% lower · recognition ' + dropPct(G.byId.recognition) + '% lower.' }));
+    append(box, h('p', { class: 'note', text: 'Each selected term is assumed to reduce local 1948 dispute heat by 30%; electoral pressure halves that effect. These percentages and network effects are editorial assumptions, not measured findings or forecasts. Past events remain fixed.' }));
+    return box;
+  }
+  function evidence1948() {
+    return h('details', { class: 'evidence', open: true },
+      h('summary', { text: 'Evidence & limits · 1948' }),
+      h('ul', null,
+        h('li', { text: 'Partition: UN General Assembly Resolution 181 recommended Arab and Jewish states and a special regime for Jerusalem. It did not put those borders or that regime into effect.' }),
+        h('li', { text: 'War: Fighting within Palestine followed the November 1947 vote. Israel declared independence on 14 May 1948; neighboring Arab forces entered the war afterward. The 1949 armistices left Israel beyond the proposed UN lines, Egypt in Gaza, and Jordan in the West Bank. Those armistice lines were not the partition plan’s borders.' }),
+        h('li', { text: 'Refugees: Resolution 194, paragraph 11, says those wishing to return and live at peace with their neighbors should be permitted to do so at the earliest practicable date. It also calls for compensation for those choosing not to return and for property loss or damage that should be made good under international law or equity by responsible governments or authorities, and for facilitating repatriation, resettlement and rehabilitation.' })
+      ),
+      h('p', { text: 'The Israeli and Palestinian passages present perspectives, not verified quotations. The agreement terms and model effects are proposals and assumptions; these documents do not endorse them. The checked sources do not establish the page’s refugee, death, village or Jewish displacement totals, land and population shares, leaders’ uniform positions, or individual causes of flight. Resolution 194 alone does not settle enforceability, descendants’ eligibility, or how return would be implemented.' }),
+      h('p', { class: 'source-links' }, 'Checked sources: ',
+        h('a', { href: 'https://docs.un.org/en/A/RES/181(II)', target: '_blank', rel: 'noopener noreferrer', text: 'UN Resolution 181' }), ' · ',
+        h('a', { href: 'https://docs.un.org/en/A/RES/194(III)', target: '_blank', rel: 'noopener noreferrer', text: 'UN Resolution 194' }), ' · ',
+        h('a', { href: 'https://history.state.gov/milestones/1945-1952/arab-israeli-war', target: '_blank', rel: 'noopener noreferrer', text: 'US Office of the Historian' }), '. ',
+        h('span', { class: 'note', text: 'The US summary is retired; this is a targeted source check, not a complete history or legal opinion.' }))
+    );
+  }
+  function recompute() {
+    G.byId.y1948.efficacy=Sim.efficacy1948(terms, pressure);
+    S.target = Sim.simulate(G, S.resolved, S.strength);
+    var idx = Sim.index(G, S.target);
+    elIndex.textContent = String(Math.round(idx));
+    elIndexBar.style.width = idx.toFixed(1) + '%';
+    elIndexNote.textContent = S.resolved.size
+      ? S.resolved.size + ' of ' + KNOTS.length + ' knots settled · 100 = baseline'
+      : 'Nothing settled · 100 = baseline';
+    btnReset.disabled = S.resolved.size === 0 && terms.every(Boolean) && !pressure && S.strength === 1;
+    btnAll.disabled = S.resolved.size === KNOTS.length;
+    bThen.setAttribute('aria-pressed', String(S.then)); bNow.setAttribute('aria-pressed', String(!S.then));
+    renderPanel(); renderTable(); renderTimeline(); kick();
+  }
+  function toggle(id) {
+    if (id === 'y1948' && !S.resolved.has(id) && !terms.some(Boolean)) return;
+    if (S.resolved.has(id)) S.resolved.delete(id); else S.resolved.add(id);
+    recompute();
+  }
+  function select(id) {
+    S.selected = id; renderPanel(); renderTimeline(); kick();
+    panel.scrollTop = 0;
+  }
+
+  /* ───────────────────────── Side panel ───────────────────────── */
+  function nodeButton(n, extra) {
+    return h('button', { class: 'node-link', type: 'button', onclick: function () { select(n.id); } },
+      chip(n.kind === 'knot' ? (S.resolved.has(n.id) ? 'chip-agreed' : 'chip-knot') : 'chip-outcome'),
+      h('span', { class: 'node-link-label', text: n.label }), extra || null);
+  }
+  function deltaTag(n) {
+    var d = dropPct(n);
+    if (d < 1) return null;
+    return h('span', { class: 'delta' }, h('span', { class: 'delta-mark', 'aria-hidden': 'true', text: '▼' }), d + '%');
+  }
+  function heatLine(n) {
+    var now = Math.round(heatNow(n)), d = dropPct(n);
+    return h('div', { class: 'heat' },
+      h('span', { class: 'heat-label', text: n.fixed ? 'Recorded event' : 'Modeled heat' }),
+      h('span', { class: 'heat-track' }, h('span', { class: 'heat-fill', style: 'width:' + Math.max(2, now) + '%' })),
+      h('span', { class: 'heat-num', text: d >= 1 ? n.base + ' → ' + now : String(n.base) }),
+      deltaTag(n)
+    );
+  }
+  function edgeList(edges, dir) {
+    var sorted = edges.slice().sort(function (x, y) { return y.w - x.w; });
+    return h('ul', { class: 'edges' }, sorted.map(function (e) {
+      var other = G.byId[dir === 'out' ? e.tgt : e.src];
+      return h('li', null,
+        nodeButton(other, h('span', { class: 'edge-meta' }, h('span', { class: 'share', text: G.byId[e.tgt].fixed ? 'historical link' : pct(e.w) + '% of modeled heat' }), dir === 'out' ? deltaTag(other) : null)),
+        h('p', { class: 'why', text: G.byId[e.tgt].fixed ? 'Historical relationship. This recorded event stays fixed in every scenario.' : e.why })
+      );
+    }));
+  }
+  function section(title, kicker) {
+    var s = h('section', { class: 'sec' }, h('h3', { text: title }), kicker ? h('p', { class: 'sec-sub', text: kicker }) : null);
+    for (var i = 2; i < arguments.length; i++) append(s, arguments[i]);
+    return s;
+  }
+
+  function renderOverview() {
+    var lev = Sim.leverage(G, S.strength, S.resolved), max = Math.max(lev[0].drop, 0.1);
+    return [
+      h('h2', { text: S.resolved.size ? 'What changes' : 'Where the conflict is tied' }),
+      eases(), deals(),
+      S.resolved.size ? null : h('p', { class: 'lead', text: 'A knot is a point that each side reads in its own favour and that they cannot settle. The knots feed wars, violence and deadlock, and those feed the knots back. Open a knot to read both narratives side by side and a proposal to examine. Mark it as agreed to see what loosens further down the map.' }),
+      section('Knots by leverage', S.resolved.size ? 'How much further the index falls if this knot is agreed next.' : 'How far the overall index falls if this knot alone is agreed.',
+        h('ol', { class: 'lev' }, lev.map(function (l) {
+          var n = G.byId[l.id], done = S.resolved.has(n.id);
+          return h('li', null, h('button', { class: 'lev-row', type: 'button', onclick: function () { select(n.id); } },
+            chip(done ? 'chip-agreed' : 'chip-knot'),
+            h('span', { class: 'lev-label' }, n.label, done ? h('span', { class: 'agreed-tag', text: 'agreed' }) : null),
+            h('span', { class: 'lev-track' }, h('span', { class: 'lev-fill', style: 'width:' + (done ? 0 : l.drop / max * 100).toFixed(1) + '%' })),
+            h('span', { class: 'lev-num', text: done ? '✓' : '−' + l.drop.toFixed(1) })
+          ));
+        }))
+      ),
+      section('How the model works', null,
+        h('p', { class: 'note', text: 'Each node has an illustrative baseline score. An arrow into a current issue carries an assumed share of its modeled heat. Agreement reduces present tension and the effect spreads through the graph. In “Settled today” completed events keep their baseline score in every scenario; arrows into them show historical relationships only. The index is the baseline-score-weighted average; 100 is the starting scenario.' }),
+        h('p', { class: 'note', text: 'This is a model, not a forecast. Heat values, shares and the effect of each agreement are editorial estimates meant to be argued with and corrected. Each narrative is written the way its own side tells it; neither is this tool\'s verdict. Dataset v0 was drafted with AI and has not yet been reviewed by historians from either side.' })
+      )
+    ];
+  }
+
+  function renderKnot(n) {
+    var done = S.resolved.has(n.id), b = n.bridge;
+    function narrative(side, title, text, need) {
+      return h('article', { class: 'narr narr-' + side },
+        h('h4', null, chip('chip-' + side), title),
+        h('p', { text: text }),
+        h('p', { class: 'need' }, h('span', { class: 'need-label', text: 'What it needs  ' }), need)
+      );
+    }
+    return [
+      h('button', { class: 'back', type: 'button', text: '← All knots', onclick: function () { select(null); } }),
+      h('p', { class: 'kicker', text: 'Knot · ' + n.years }),
+      h('h2', { text: n.label }),
+      h('p', { class: 'lead', text: n.summary }),
+      heatLine(n),
+      h('button', { class: 'btn btn-primary' + (done ? ' is-done' : ''), type: 'button', 'aria-pressed': String(done), disabled: n.id === 'y1948' && !done && !terms.some(Boolean), onclick: function () { toggle(n.id); } },
+        done ? '✓ Settled · undo' : 'Settle this knot'),
+      done ? eases() : null,
+      h('div', { class: 'narrs' },
+        narrative('a', DATA.sides.a, n.a, n.needA),
+        narrative('b', DATA.sides.b, n.b, n.needB)
+      ),
+      h('section', { class: 'sec bridge' },
+        h('p', { class: 'kicker', text: 'A way through' }),
+        h('h3', { text: b.formula }),
+        h('p', { text: b.text }),
+        h('dl', { class: 'gives' },
+          h('dt', null, chip('chip-a'), DATA.sides.aShort + ' gives'), h('dd', { text: b.giveA }),
+          h('dt', null, chip('chip-b'), DATA.sides.bShort + ' give'), h('dd', { text: b.giveB }),
+          h('dt', { text: 'Both gain' }), h('dd', { text: b.gain })
+        ),
+        h('h4', { class: 'prec-title', text: 'It has been done before' }),
+        h('ul', { class: 'prec' }, b.precedents.map(function (p) { return h('li', { text: p }); }))
+      ),
+      n.id === 'y1948' ? lab() : null,
+      section('Historical context', null, h('p', { text: n.facts })),
+      n.id === 'y1948' || n.id === 'refugees' ? evidence1948() : null,
+      section('What this knot feeds', null,
+        edgeList(G.outgoing[n.id], 'out')),
+      G.incoming[n.id].length ? section('What keeps tightening it', null, edgeList(G.incoming[n.id], 'in')) : null
+    ];
+  }
+
+  function renderOutcome(n) {
+    return [
+      h('button', { class: 'back', type: 'button', text: '← All knots', onclick: function () { select(null); } }),
+      h('p', { class: 'kicker', text: 'Outcome' + (n.years ? ' · ' + n.years : '') }),
+      h('h2', { text: n.label }),
+      h('p', { class: 'lead', text: n.desc }),
+      heatLine(n),
+      h('p', { class: 'note', text: n.past && S.then ? 'This happened. The model asks how much less fuel it would have had if the knots behind it had been settled at the time.' : n.fixed ? 'This completed event is recorded history. Its score remains fixed in every scenario; a new agreement cannot change its occurrence.' : 'This score represents current or future tension linked to the outcome. It can ease when the knots that feed it are addressed; recorded events remain unchanged.' }),
+      section('Fed by', null, edgeList(G.incoming[n.id], 'in')),
+      G.outgoing[n.id].length ? section('Feeds in turn', null, edgeList(G.outgoing[n.id], 'out')) : null
+    ];
+  }
+
+  function renderPanel() {
+    var active = document.activeElement;
+    var focusKey = active && active.getAttribute && active.getAttribute('data-repaint-focus');
+    var previousScroll = panel.scrollTop;
+    clear(panel);
+    var n = S.selected && G.byId[S.selected];
+    append(panel,h('div',{class:'warning',text:'Thought experiment. The weights are our assumptions, not a forecast.'}));
+    append(panel, !n ? renderOverview() : n.kind === 'knot' ? renderKnot(n) : renderOutcome(n));
+    panel.scrollTop = previousScroll;
+    if (focusKey && panel.querySelector) {
+      var replacement = panel.querySelector('[data-repaint-focus="' + focusKey + '"]');
+      if (replacement) replacement.focus({ preventScroll: true });
+    }
+  }
+
+  /* ───────────────────────── Table view ───────────────────────── */
+  function renderTable() {
+    tableWrap.hidden = !S.tableOpen;
+    canvas.style.visibility = S.tableOpen ? 'hidden' : '';
+    legend.hidden = S.tableOpen;
+    if (!S.tableOpen) return;
+    clear(tableWrap);
+    var rows = DATA.nodes.slice().sort(function (x, y) { return (x.kind === y.kind ? 0 : x.kind === 'knot' ? -1 : 1) || y.base - x.base; });
+    append(tableWrap, h('table', { class: 'tbl' },
+      h('caption', { text: 'Illustrative scores at baseline and in the current scenario; recorded events remain fixed' }),
+      h('thead', null, h('tr', null,
+        h('th', { scope: 'col', text: 'Node' }), h('th', { scope: 'col', text: 'Type' }),
+        h('th', { scope: 'col', class: 'num', text: 'Baseline' }), h('th', { scope: 'col', class: 'num', text: 'Scenario' }),
+        h('th', { scope: 'col', class: 'num', text: 'Change' }))),
+      h('tbody', null, rows.map(function (n) {
+        var d = dropPct(n);
+        return h('tr', null,
+          h('th', { scope: 'row' }, nodeButton(n)),
+          h('td', { text: n.kind === 'knot' ? (S.resolved.has(n.id) ? 'Knot, agreed' : 'Knot') : n.fixed ? 'Recorded event' : 'Current outcome' }),
+          h('td', { class: 'num', text: String(n.base) }),
+          h('td', { class: 'num', text: String(Math.round(heatNow(n))) }),
+          h('td', { class: 'num', text: d >= 1 ? '−' + d + '%' : '–' }));
+      }))
+    ));
+  }
+
+  /* ───────────────────────── Canvas ───────────────────────── */
+  var ctx = canvas.getContext('2d'), W = 0, Hh = 0, dpr = 1;
+
+  function resize() {
+    var r = canvas.parentNode.getBoundingClientRect();
+    dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
+    W = Math.max(200, r.width); Hh = Math.max(200, r.height);
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(Hh * dpr);
+    canvas.style.width = W + 'px'; canvas.style.height = Hh + 'px';
+    if (!S.userMoved) fit();
+    kick();
+  }
+  function fit() {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    DATA.nodes.forEach(function (n) {
+      var p = P[n.id], r = baseRadius(n);
+      x0 = Math.min(x0, p.x - r - 60); x1 = Math.max(x1, p.x + r + 60);
+      y0 = Math.min(y0, p.y - r - 14); y1 = Math.max(y1, p.y + r + 68);
+    });
+    var k = Math.min(W / (x1 - x0), Hh / (y1 - y0), 1.5);
+    S.view.k = k;
+    S.view.x = W / 2 - (x0 + x1) / 2 * k;
+    S.view.y = Hh / 2 - (y0 + y1) / 2 * k;
+  }
+  function toWorld(px, py) { return { x: (px - S.view.x) / S.view.k, y: (py - S.view.y) / S.view.k }; }
+  function hit(px, py) {
+    var w = toWorld(px, py), best = null, bestD = Infinity;
+    DATA.nodes.forEach(function (n) {
+      var p = P[n.id], d = Math.hypot(p.x - w.x, p.y - w.y), r = radius(n) + 7 / S.view.k;
+      if (d <= r && d < bestD) { best = n; bestD = d; }
+    });
+    return best;
+  }
+  function neighbours(id) {
+    var set = new Set([id]);
+    G.incoming[id].forEach(function (e) { set.add(e.src); });
+    G.outgoing[id].forEach(function (e) { set.add(e.tgt); });
+    return set;
+  }
+  function heatColor(heat) {
+    var t = Math.pow(Math.max(0, Math.min(1, heat / 100)), 0.9);
+    return 'rgb(' + HEAT_LO.map(function (lo, i) { return Math.round(lo + (HEAT_HI[i] - lo) * t); }).join(',') + ')';
+  }
+  var wrapCache = {};
+  function wrap(label) {
+    if (wrapCache[label]) return wrapCache[label];
+    var words = label.split(' '), lines = [], cur = '';
+    words.forEach(function (w) {
+      if (cur && (cur + ' ' + w).length > 17) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+    });
+    if (cur) lines.push(cur);
+    return (wrapCache[label] = lines);
+  }
+
+  function draw(time) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, Hh);
+    ctx.translate(S.view.x, S.view.y); ctx.scale(S.view.k, S.view.k);
+    var focusId = S.hover || S.selected, near = S.hover ? neighbours(S.hover) : null;
+
+    // Edges
+    G.edges.forEach(function (e) {
+      var a = P[e.src], b = P[e.tgt], na = G.byId[e.src], nb = G.byId[e.tgt];
+      var dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / d, uy = dy / d;
+      var ra = radius(na) + 3, rb = radius(nb) + 4;
+      if (d < ra + rb + 4) return;
+      var x0 = a.x + ux * ra, y0 = a.y + uy * ra, x1 = b.x - ux * rb, y1 = b.y - uy * rb;
+      var relief = nb.fixed ? 0 : e.w * (1 - S.shown[e.src]);
+      var incident = focusId && (e.src === focusId || e.tgt === focusId);
+      var alpha, color, width = 0.7 + 2.4 * e.w;
+      if (relief > 0.004) { color = GOOD; alpha = Math.min(0.95, 0.35 + relief * 2.4); }
+      else { color = INK; alpha = incident ? 0.7 : 0.09 + 0.24 * e.w; }
+      if (S.hover && !incident) alpha *= 0.3;
+      ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
+      if (relief > 0.004) { ctx.setLineDash([5, 6]); ctx.lineDashOffset = reduceMotion ? 0 : -(time || 0) * 0.02; } else ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - ux * 5, y1 - uy * 5); ctx.stroke();
+      ctx.setLineDash([]);
+      var s = 4.5 + 3 * e.w;
+      ctx.beginPath(); ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - ux * s * 1.9 - uy * s, y1 - uy * s * 1.9 + ux * s);
+      ctx.lineTo(x1 - ux * s * 1.9 + uy * s, y1 - uy * s * 1.9 - ux * s);
+      ctx.closePath(); ctx.fill();
+    });
+
+    // Nodes
+    DATA.nodes.forEach(function (n) {
+      var p = P[n.id], r = radius(n), dim = near && !near.has(n.id), heat = n.base * S.shown[n.id];
+      ctx.globalAlpha = dim ? 0.25 : 1;
+      if (n.kind === 'knot' && !S.resolved.has(n.id)) {       // heat halo behind a tied knot
+        var g = ctx.createRadialGradient(p.x, p.y, r, p.x, p.y, r * 2.1);
+        g.addColorStop(0, 'rgba(235,98,99,' + (0.26 * heat / 100).toFixed(3) + ')'); g.addColorStop(1, 'rgba(235,98,99,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.1, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = PLANE; ctx.beginPath(); ctx.arc(p.x, p.y, r + 2, 0, Math.PI * 2); ctx.fill();
+      if (n.kind === 'knot') {
+        if (S.resolved.has(n.id)) {
+          ctx.fillStyle = '#e4e4e4'; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = GOOD; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.strokeStyle = PLANE; ctx.lineWidth = Math.max(2, r * 0.17); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath(); ctx.moveTo(p.x - r * 0.4, p.y + r * 0.02); ctx.lineTo(p.x - r * 0.1, p.y + r * 0.32); ctx.lineTo(p.x + r * 0.42, p.y - r * 0.3); ctx.stroke();
+          ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+        } else {
+          ctx.fillStyle = SIDE_A; ctx.beginPath(); ctx.arc(p.x, p.y, r, Math.PI / 2, Math.PI * 1.5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = SIDE_B; ctx.beginPath(); ctx.arc(p.x, p.y, r, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = PLANE; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x, p.y + r); ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = heatColor(heat); ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
+      }
+      if (n.id === S.selected || n.id === S.hover) {
+        ctx.strokeStyle = INK; ctx.lineWidth = n.id === S.selected ? 2 : 1.2;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2); ctx.stroke();
+      }
+    });
+
+    // Labels
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    DATA.nodes.forEach(function (n) {
+      var knot = n.kind === 'knot', inFocus = near && near.has(n.id);
+      if (!knot && S.view.k < 0.4 && !inFocus) return;
+      var p = P[n.id], r = radius(n), lines = wrap(n.label), size = (knot ? 13 : 11.5) / Math.min(1, Math.max(0.8, S.view.k)), y = p.y + r + 6;
+      ctx.globalAlpha = near && !inFocus ? 0.25 : 1;
+      ctx.font = (knot ? '600 ' : '500 ') + size + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      ctx.strokeStyle = PLANE; ctx.lineWidth = 3.5;
+      ctx.fillStyle = knot || inFocus ? INK : INK2;
+      lines.forEach(function (ln) { ctx.strokeText(ln, p.x, y); ctx.fillText(ln, p.x, y); y += size + 2.5; });
+      var drop = Math.round((1 - S.shown[n.id]) * 100);
+      if (drop >= 1) {
+        var txt = drop + '%';
+        ctx.font = '600 ' + size * 0.95 + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+        var tw = ctx.measureText(txt).width, x0 = p.x - (tw + 11) / 2; ctx.lineWidth = 3;
+        ctx.strokeText(txt, x0 + 11 + tw / 2, y + 1);
+        ctx.fillStyle = GOOD; ctx.beginPath(); ctx.moveTo(x0, y + 3); ctx.lineTo(x0 + 8, y + 3); ctx.lineTo(x0 + 4, y + 10); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = INK; ctx.fillText(txt, x0 + 11 + tw / 2, y + 1);
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  /* ───────────────────────── Animation loop ───────────────────────── */
+  var running = false;
+  function kick() { if (!running) { running = true; requestAnimationFrame(frame); } }
+  function frame(time) {
+    var busy = false;
+    if (S.alpha > 0.004) { tick(S.alpha); S.alpha *= 0.975; busy = true; }
+    DATA.nodes.forEach(function (n) {
+      var d = S.target[n.id] - S.shown[n.id];
+      if (Math.abs(d) > 0.002) { S.shown[n.id] += reduceMotion ? d : d * 0.12; busy = true; } else S.shown[n.id] = S.target[n.id];
+    });
+    draw(time);
+    if (S.resolved.size && S.strength > 0 && !reduceMotion && !S.tableOpen) busy = true;   // keep the relief dashes moving
+    if (busy || drag) requestAnimationFrame(frame); else running = false;
+  }
+
+  /* ───────────────────────── Pointer interaction ───────────────────────── */
+  var drag = null;
+  function local(ev) { var r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+  canvas.addEventListener('pointerdown', function (ev) {
+    var m = local(ev), n = hit(m.x, m.y);
+    drag = { node: n, x: m.x, y: m.y, moved: 0, vx: S.view.x, vy: S.view.y };
+    if (n) P[n.id].held = true;
+    canvas.setPointerCapture(ev.pointerId); hideTip(); kick();
+  });
+  canvas.addEventListener('pointermove', function (ev) {
+    var m = local(ev);
+    if (drag) {
+      drag.moved = Math.max(drag.moved, Math.hypot(m.x - drag.x, m.y - drag.y));
+      if (drag.node) {
+        var w = toWorld(m.x, m.y), p = P[drag.node.id]; p.x = w.x; p.y = w.y;
+        
+      } else if (drag.moved > 3) {
+        S.view.x = drag.vx + m.x - drag.x; S.view.y = drag.vy + m.y - drag.y; S.userMoved = true;
+      }
+      kick(); return;
+    }
+    var n = hit(m.x, m.y), id = n ? n.id : null;
+    if (id !== S.hover) { S.hover = id; canvas.style.cursor = id ? 'pointer' : 'grab'; kick(); }
+    if (n) showTip(n, m); else hideTip();
+  });
+  function endDrag(ev) {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (d.node) P[d.node.id].held = false;
+    if (d.moved <= 3 && ev.type === 'pointerup') select(d.node ? d.node.id : null);
+    kick();
+  }
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  canvas.addEventListener('pointerleave', function () { if (!drag) { S.hover = null; hideTip(); kick(); } });
+  canvas.addEventListener('dblclick', function (ev) {
+    var m = local(ev), n = hit(m.x, m.y);
+    if (n && n.kind === 'knot') toggle(n.id);
+  });
+  canvas.addEventListener('wheel', function (ev) {
+    ev.preventDefault();
+    var m = local(ev), w = toWorld(m.x, m.y);
+    var k = Math.max(0.3, Math.min(3, S.view.k * Math.exp(-ev.deltaY * 0.0015)));
+    S.view.k = k; S.view.x = m.x - w.x * k; S.view.y = m.y - w.y * k; S.userMoved = true;
+    hideTip(); kick();
+  }, { passive: false });
+
+  function showTip(n, m) {
+    clear(tip);
+    var d = dropPct(n), now = Math.round(heatNow(n));
+    append(tip, [
+      h('strong', { text: n.label }),
+      h('span', { class: 'tip-kind', text: (n.kind === 'knot' ? (S.resolved.has(n.id) ? 'Knot · agreed' : 'Knot') : n.fixed ? 'Recorded event · fixed' : 'Current outcome') + (n.years ? ' · ' + n.years : '') }),
+      h('span', { class: 'tip-heat', text: (n.fixed ? 'Fixed score ' : 'Modeled heat ') + (d >= 1 ? n.base + ' → ' + now + '  (−' + d + '%)' : n.base) }),
+      n.summary ? h('span', { class: 'tip-text', text: n.summary }) : null
+    ]);
+    tip.hidden = false;
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.max(8, Math.min(W - tw - 8, m.x + 16)) + 'px';
+    tip.style.top = Math.max(8, Math.min(Hh - th - 8, m.y + 16)) + 'px';
+  }
+  function hideTip() { tip.hidden = true; }
+
+  /* ───────────────────────── Boot ───────────────────────── */
+  seedLayout();
+  for (var i = 0; i < 700; i++) tick(Math.max(0.05, 1 - i / 500));
+  (function () {
+    var at = { y1948:[450,150], land:[450,0], recognition:[255,75], refugees:[655,80], jerusalem:[60,190], security:[330,275], territory:[545,290], gaza:[735,215], peace_process:[165,300],
+      normalization:[75,30], arab_wars:[590,10], camps:[790,10], lebanon:[905,80], regional:[905,190], gaza_human:[905,300], oct7:[800,330], hamas:[690,350], al_aqsa:[20,310], intifada2:[60,410],
+      paralysis:[200,420], no_partner:[215,190], terror:[420,400], far_right:[320,410], settler_violence:[520,410], intifada1:[620,420], isolation:[800,420], pa_weak:[905,410] };
+    if (!DATA.nodes.every(function (n) { return at[n.id]; })) { DATA.nodes.forEach(function (n) { P[n.id].x *= 1.5; P[n.id].y *= 0.8; }); return; }
+    var B = DATA.nodes.map(function (n) {
+      var ls = wrap(n.label), rr = baseRadius(n), cw = n.kind === 'knot' ? 7.4 : 6.2;
+      P[n.id].x = at[n.id][0]; P[n.id].y = at[n.id][1];
+      return { p: P[n.id], w: Math.max(rr, Math.max.apply(null, ls.map(function (l) { return l.length; })) * cw / 2) + 5, u: rr + 3, d: rr + 8 + (ls.length + 1) * 15, a: at[n.id], m: n.id === 'y1948' ? 0.1 : 1 };
+    });
+    for (var it = 0; it < 900; it++) {
+      B.forEach(function (b) { b.p.x += (b.a[0] - b.p.x) * 0.01; b.p.y += (b.a[1] - b.p.y) * 0.01; });
+      for (var i = 0; i < B.length; i++) for (var j = i + 1; j < B.length; j++) {
+        var a = B[i], b = B[j], ox = a.w + b.w - Math.abs(a.p.x - b.p.x), up = a.p.y < b.p.y, oy = up ? a.p.y + a.d - (b.p.y - b.u) : b.p.y + b.d - (a.p.y - a.u);
+        if (ox <= 0 || oy <= 0) continue;
+        var s = a.m + b.m;
+        if (ox < oy) { var sx = (a.p.x < b.p.x ? 1 : -1) * ox * 0.5 / s; a.p.x -= sx * a.m; b.p.x += sx * b.m; }
+        else { var sy = (up ? 1 : -1) * oy * 0.5 / s; a.p.y -= sy * a.m; b.p.y += sy * b.m; }
+      }
+    }
+  })();
+  recompute();
+  resize();
+  if (globalThis.ResizeObserver) new ResizeObserver(resize).observe(canvas.parentNode);
+  else globalThis.addEventListener('resize', resize);
+
+  globalThis.__knots = { state: S, select: select, toggle: toggle, positions: P };   // for tests and the console
+})();
+
+</script>
+</body>
+</html>
+
